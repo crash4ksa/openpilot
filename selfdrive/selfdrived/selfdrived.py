@@ -225,9 +225,12 @@ class SelfdriveD(CruiseHelper):
           # body always wants to enable
           self.events.add(EventName.pcmEnable)
 
-      # Disable on rising edge of accelerator or brake. Also disable on brake when speed > 0
+      # HG has steering-only authority; braking preserves lateral engagement.
+      # Keep actual brake/gas signals and all unrelated disengagement events.
+      hg_brake_continue = (self.CP.carFingerprint == "HYUNDAI_AZERA_HG_LATERAL_BETA" and
+                           not self.CP.openpilotLongitudinalControl)
       if (CS.gasPressed and not self.CS_prev.gasPressed and self.disengage_on_accelerator) or \
-        (CS.brakePressed and (not self.CS_prev.brakePressed or not CS.standstill)) or \
+        (CS.brakePressed and (not self.CS_prev.brakePressed or not CS.standstill) and not hg_brake_continue) or \
         (CS.regenBraking and (not self.CS_prev.regenBraking or not CS.standstill)):
         self.events.add(EventName.pedalPressed)
 
@@ -393,7 +396,8 @@ class SelfdriveD(CruiseHelper):
 
     if not REPLAY:
       # Check for mismatch between openpilot and car's PCM
-      cruise_mismatch = CS.cruiseState.enabled and (not self.enabled or not self.CP.pcmCruise)
+      cruise_mismatch = (self.CP.carFingerprint != "HYUNDAI_AZERA_HG_LATERAL_BETA" and
+                         CS.cruiseState.enabled and (not self.enabled or not self.CP.pcmCruise))
       self.cruise_mismatch_counter = self.cruise_mismatch_counter + 1 if cruise_mismatch else 0
       if self.cruise_mismatch_counter > int(6. / DT_CTRL):
         self.events.add(EventName.cruiseMismatch)

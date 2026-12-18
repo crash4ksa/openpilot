@@ -49,6 +49,9 @@ class ModularAssistiveDrivingSystem:
 
     # read params on init
     self.enabled_toggle = self.params.get_bool("Mads")
+    if self.CP.carFingerprint == "HYUNDAI_AZERA_HG_LATERAL_BETA":
+      # The lateral beta uses ordinary selfdrived engagement/heartbeat.
+      self.enabled_toggle = False
     self.main_enabled_toggle = self.params.get_bool("MadsMainCruiseAllowed")
     self.steering_mode_on_brake = read_steering_mode_param(self.CP, self.params)
     self.unified_engagement_mode = self.params.get_bool("MadsUnifiedEngagementMode")
@@ -197,3 +200,4 @@ class ModularAssistiveDrivingSystem:
 
     # Copy of previous SelfdriveD states for MADS events handling
     self.selfdrive.enabled_prev = self.selfdrive.enabled
+

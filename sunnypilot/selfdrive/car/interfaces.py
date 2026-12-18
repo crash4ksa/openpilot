@@ -47,7 +47,9 @@ def setup_interfaces(CI: CarInterfaceBase, params: Params = None) -> None:
   CP = CI.CP
   CP_SP = CI.CP_SP
 
-  _initialize_neural_network_lateral_control(CI, CP, CP_SP, params)
+  # HG beta has a specific PID tune; an unrelated NNLC preference must not replace it.
+  if CP.carFingerprint != "HYUNDAI_AZERA_HG_LATERAL_BETA":
+    _initialize_neural_network_lateral_control(CI, CP, CP_SP, params)
 
 
 def initialize_params(params) -> list[dict[str, Any]]:

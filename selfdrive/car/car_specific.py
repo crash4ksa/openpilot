@@ -39,6 +39,26 @@ class CarSpecificEvents:
     if self.CP.brand in ('body', 'mock'):
       events = Events()
 
+    elif self.CP.carFingerprint == "HYUNDAI_AZERA_HG_LATERAL_BETA":
+      events = self.create_common_events(CS, CS_prev, pcm_enable=False)
+      # Independent lateral control: conventional-cruise state is observed but does
+      # not govern engagement. All other common events remain in force.
+      events.remove(EventName.wrongCarMode)
+      events.remove(EventName.wrongCruiseMode)
+      if self.CP.steerAtStandstill and not self.CP.openpilotLongitudinalControl:
+        events.remove(EventName.preEnableStandstill)
+      # This variant owns steering only. A longitudinal gas override has no
+      # controlled actuator to pause, but puts the UI into "overriding".
+      # gasPressed remains truthful; explicit accelerator-disengage remains.
+      if not self.CP.openpilotLongitudinalControl:
+        events.remove(EventName.gasPressedOverride)
+      if CS.vEgo < self.CP.minEnableSpeed:
+        events.add(EventName.belowEngageSpeed)
+      if CS.vEgo < self.CP.minSteerSpeed:
+        events.add(EventName.belowSteerSpeed)
+      if CS.vEgo > 90. / 3.6:
+        events.add(EventName.speedTooHigh)
+
     elif self.CP.brand == 'ford':
       events = self.create_common_events(CS, CS_prev, extra_gears=[GearShifter.low, GearShifter.manumatic])
 

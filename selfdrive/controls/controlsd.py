@@ -64,7 +64,11 @@ class Controls(ControlsExt, ModelStateBase):
     if self.CP.steerControlType == car.CarParams.SteerControlType.angle:
       self.LaC = LatControlAngle(self.CP, self.CP_SP, self.CI)
     elif self.CP.lateralTuning.which() == 'pid':
-      self.LaC = LatControlPID(self.CP, self.CP_SP, self.CI)
+      if self.CP.carFingerprint == 'HYUNDAI_AZERA_HG_LATERAL_BETA':
+        from openpilot.selfdrive.controls.lib.latcontrol_hg import LatControlHG
+        self.LaC = LatControlHG(self.CP, self.CP_SP, self.CI)
+      else:
+        self.LaC = LatControlPID(self.CP, self.CP_SP, self.CI)
     elif self.CP.lateralTuning.which() == 'torque':
       self.LaC = LatControlTorque(self.CP, self.CP_SP, self.CI)
 
@@ -110,12 +114,16 @@ class Controls(ControlsExt, ModelStateBase):
 
     # Check which actuators can be enabled
     standstill = abs(CS.vEgo) <= max(self.CP.minSteerSpeed, 0.3) or CS.standstill
+    if self.CP.carFingerprint == "HYUNDAI_AZERA_HG_LATERAL_BETA":
+      standstill = abs(CS.vEgo) < max(self.CP.minSteerSpeed, 0.3) or CS.standstill
 
     # Get which state to use for active lateral control
     _lat_active = self.get_lat_active(self.sm)
 
     CC.latActive = _lat_active and not CS.steerFaultTemporary and not CS.steerFaultPermanent and \
                    (not standstill or self.CP.steerAtStandstill)
+    if self.CP.carFingerprint == "HYUNDAI_AZERA_HG_LATERAL_BETA":
+      CC.latActive = CC.latActive and not CS.steeringPressed
     CC.longActive = CC.enabled and not any(e.overrideLongitudinal for e in self.sm['onroadEvents']) and self.CP.openpilotLongitudinalControl
 
     actuators = CC.actuators

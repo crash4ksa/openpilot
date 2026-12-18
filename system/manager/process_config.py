@@ -38,9 +38,13 @@ def ublox(started: bool, params: Params, CP: car.CarParams) -> bool:
   return started and use_ublox
 
 def joystick(started: bool, params: Params, CP: car.CarParams) -> bool:
+  if CP.carFingerprint == "HYUNDAI_AZERA_HG_LATERAL_BETA":
+    return False
   return started and params.get_bool("JoystickDebugMode")
 
 def not_joystick(started: bool, params: Params, CP: car.CarParams) -> bool:
+  if CP.carFingerprint == "HYUNDAI_AZERA_HG_LATERAL_BETA":
+    return started
   return started and not params.get_bool("JoystickDebugMode")
 
 def long_maneuver(started: bool, params: Params, CP: car.CarParams) -> bool:

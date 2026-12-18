@@ -635,6 +635,7 @@ struct CarParams {
     fcaGiorgio @32;
     rivian @33;
     volkswagenMeb @34;
+    hyundaiHgExperimental @35;  # Local HG test firmware, not an upstream allocation.
   }
 
   enum SteerControlType {

@@ -29,6 +29,9 @@ def read_steering_mode_param(CP: structs.CarParams, params: Params):
 
 
 def set_alternative_experience(CP: structs.CarParams, params: Params):
+  if CP.carFingerprint == "HYUNDAI_AZERA_HG_LATERAL_BETA":
+    # No automatic MADS/brake/cruise re-engagement for the development beta.
+    return
   enabled = params.get_bool("Mads")
   steering_mode = read_steering_mode_param(CP, params)
 

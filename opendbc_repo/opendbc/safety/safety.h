@@ -14,6 +14,7 @@
 #include "opendbc/safety/modes/gm.h"
 #include "opendbc/safety/modes/ford.h"
 #include "opendbc/safety/modes/hyundai.h"
+#include "opendbc/safety/modes/hyundai_hg.h"
 #include "opendbc/safety/modes/chrysler.h"
 #include "opendbc/safety/modes/rivian.h"
 #include "opendbc/safety/modes/subaru.h"
@@ -190,6 +191,19 @@ static bool rx_msg_safety_check(const CANPacket_t *msg,
 bool safety_rx_hook(const CANPacket_t *msg) {
   bool controls_allowed_prev = controls_allowed;
 
+  // The HG angle sensor may be on CAR or the isolated MDPS branch. Discard
+  // an expired startup choice only while disarmed; normal checksum, counter,
+  // quality and freshness checks then run on the newly selected source.
+  if ((current_safety_mode == SAFETY_HYUNDAI_HG) && (current_safety_param == HG_ZERO_SPEED_PARAM) &&
+      !hg_armed && (msg->addr == 0x2B0U) && (GET_LEN(msg) == 5U) &&
+      ((msg->bus == 0U) || (msg->bus == 2U))) {
+    RxCheck *angle = &hg_rx_checks[1];
+    if (angle->status.msg_seen && (angle->msg[angle->status.index].bus != msg->bus) &&
+        (get_ts_elapsed(microsecond_timer_get(), angle->status.last_timestamp) > 100000U)) {
+      angle->status = (RxStatus){0};
+    }
+  }
+
   bool valid = rx_msg_safety_check(msg, &current_safety_config, current_hooks);
   bool whitelisted = get_addr_check_index(msg, current_safety_config.rx_checks, current_safety_config.rx_checks_len) != -1;
   if (valid && whitelisted) {
@@ -208,6 +222,14 @@ bool safety_rx_hook(const CANPacket_t *msg) {
     if (m->check_relay) {
       stock_ecu_check((m->addr == addr) && (m->bus == msg->bus));
     }
+  }
+
+  // A closed/stuck relay would leak MDPS feedback onto CAR and wheel speeds
+  // onto the isolated MDPS receive port. TX acknowledgements are not RX.
+  if ((current_safety_mode == SAFETY_HYUNDAI_HG) && (current_safety_param == HG_ZERO_SPEED_PARAM)) {
+    if ((msg->addr == 0x3A0U) && (msg->bus == 0U)) { hg_hud_external_seen = true; }
+    stock_ecu_check(((msg->addr == 0x250U) && (msg->bus == 0U)) ||
+                    (((msg->addr == 0x4B0U) || (msg->addr == 0x316U)) && (msg->bus == 2U)));
   }
 
   // reset mismatches on rising edge of controls_allowed to avoid rare race condition
@@ -281,6 +303,75 @@ int safety_fwd_hook(int bus_num, int addr) {
   return blocked ? -1 : destination_bus;
 }
 
+// Destination bitmask for the HG three-port gateway. Keep the legacy hook's
+// single-destination API unchanged for all other platforms. Both hardware RX
+// drivers use this function; it is never called for host TX or returned echoes.
+uint8_t safety_fwd_bus_mask(int bus_num, int addr) {
+  if (current_safety_mode != SAFETY_HYUNDAI_HG) {
+    const int destination = safety_fwd_hook(bus_num, addr);
+    return (destination < 0) ? 0U : (uint8_t)(1U << (unsigned int)destination);
+  }
+  if ((current_safety_param != HG_ZERO_SPEED_PARAM) || relay_malfunction || current_safety_config.disable_forwarding) {
+    return 0U;
+  }
+  // Restore the OEM ESC/VSM channel lost when MDPS was isolated. HG logs show
+  // physical CAR0 0x164/DLC8 at 100 Hz. Preserve all bytes, counters and timing;
+  // never synthesize a VSM heartbeat or admit host/camera/MDPS-origin VSM TX.
+  if (addr == 0x164) {
+    return (bus_num == 0) ? (1U << 2) : 0U;
+  }
+  // The host owns the cluster display. Never forward another producer's
+  // display state, or forward the host's CAR0 display to the isolated MDPS.
+  if (addr == 0x3A0) { return 0U; }
+  // Stock LKAS/SPAS commands remain excluded. Only the bounded host 0x248
+  // replacement can command the experimental lane-keeping controller.
+  if ((addr == 0x248) || (addr == 0x340) || (addr == 0x390)) {
+    return 0U;
+  }
+  if (bus_num == 0) {
+    // These IDs belong to the physically isolated MDPS/camera. Reject their
+    // appearance on the car branch instead of creating a forwarding loop.
+    if ((addr == 0x250) || (addr == 0x165) || (addr == 0x5E4) ||
+        (addr == 0x508) || (addr == 0x3A0) || (addr == 0x53E)) {
+      return 0U;
+    }
+    return (1U << 2);  // CAR -> isolated MDPS; CAN1 unused
+  }
+  if (bus_num == 2) {
+    if ((addr == 0x4B0) || (addr == 0x316) || (addr == 0x4F0) || (addr == 0x508) || (addr == 0x3A0) || (addr == 0x53E)) {
+      return 0U;
+    }
+    return (1U << 0);  // MDPS -> CAR, including actual feedback and diagnostics
+  }
+  return 0U;
+}
+
+// Called on a private forwarding copy, before the transport checksum is set.
+// Never alters raw RX, CAN0, camera1, wheel speeds, RPM, or host TX.
+// 0.3.14: floor 51 km/h, suspended during the HG driver pause (hg_speed_floor_active).
+void safety_fwd_prepare(CANPacket_t *msg, uint8_t source, uint8_t destination) {
+  if ((current_safety_mode == SAFETY_HYUNDAI_HG) &&
+      (current_safety_param == HG_ZERO_SPEED_PARAM) && !relay_malfunction &&
+      !current_safety_config.disable_forwarding && (source == 0U) && (destination == 2U) &&
+      hg_speed_floor_active() && (msg->addr == 0x316U) && hg_ems_valid(msg) &&
+      (msg->data[6] < HG_EMS_SPEED_FLOOR_KPH)) {
+    msg->data[6] = HG_EMS_SPEED_FLOOR_KPH;
+  }
+  // HG CLU1: modify only speed bits 8..16 on the private MDPS copy. Preserve
+  // unit, seven-bit counter, and every other field. Higher real speeds pass.
+  if ((current_safety_mode == SAFETY_HYUNDAI_HG) &&
+      (current_safety_param == HG_ZERO_SPEED_PARAM) && !relay_malfunction &&
+      !current_safety_config.disable_forwarding && (source == 0U) && (destination == 2U) &&
+      hg_speed_floor_active() && (msg->addr == 0x4F0U) && !msg->extended && !msg->fd && (GET_LEN(msg) == 8)) {
+    const uint32_t raw = (GET_BYTES(msg, 0, 3) >> 8) & 511U;
+    const uint32_t floor = GET_BIT(msg, 6U) ? HG_CLU_SPEED_FLOOR_MPH_RAW : HG_CLU_SPEED_FLOOR_KPH_RAW;
+    if (raw < floor) {
+      msg->data[1] = (uint8_t)floor;
+      msg->data[2] = (msg->data[2] & 0xFEU) | (uint8_t)(floor >> 8);
+    }
+  }
+}
+
 // Given a CRC-8 poly, generate a static lookup table to use with a fast CRC-8
 // algorithm. Called at init time for safety modes using CRC-8.
 void gen_crc_lookup_table_8(uint8_t poly, uint8_t crc_lut[]) {
@@ -349,8 +440,11 @@ static void relay_malfunction_set(void) {
 static void generic_rx_checks(void) {
   gas_pressed_prev = gas_pressed;
 
-  // exit controls on rising edge of brake press
-  if (brake_pressed && (!brake_pressed_prev || vehicle_moving)) {
+  // HG experimental mode has a steering-only 0x248 TX allowlist. Its explicit
+  // physical LKAS latch remains active on brake; brake_pressed stays truthful.
+  // All other modes, regen, faults and heartbeat cancellation are unchanged.
+  const bool hg_brake_continue = (current_safety_mode == SAFETY_HYUNDAI_HG) && (current_safety_param == HG_ZERO_SPEED_PARAM);
+  if (brake_pressed && (!brake_pressed_prev || vehicle_moving) && !hg_brake_continue) {
     controls_allowed = false;
   }
   brake_pressed_prev = brake_pressed;
@@ -401,6 +495,7 @@ int set_safety_hooks(uint16_t mode, uint16_t param) {
     {SAFETY_GM, &gm_hooks},
     {SAFETY_HONDA_BOSCH, &honda_bosch_hooks},
     {SAFETY_HYUNDAI, &hyundai_hooks},
+    {SAFETY_HYUNDAI_HG, &hyundai_hg_hooks},
     {SAFETY_CHRYSLER, &chrysler_hooks},
     {SAFETY_SUBARU, &subaru_hooks},
     {SAFETY_VOLKSWAGEN_MQB, &volkswagen_mqb_hooks},

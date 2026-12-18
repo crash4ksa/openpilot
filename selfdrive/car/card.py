@@ -29,6 +29,36 @@ REPLAY = "REPLAY" in os.environ
 
 EventName = log.OnroadEvent.EventName
 
+
+class HGTransmitPacer:
+  """Keep HG publication separated using actual prior publication completion.
+
+  The old encoder clock preceded variable conversion/serialization work. In
+  the recorded route, resulting sendcan gaps dropped below Panda's 8 ms gate.
+  Wait before generating the next command, so its freshness checks use the new
+  time. No buffered command, extra transmitter, or Panda limit change.
+  """
+  MIN_GAP_NS = 9_000_000  # 1 ms margin before encoding and serialization work
+
+  def __init__(self, clock=time.monotonic_ns, sleep=time.sleep):
+    self.clock, self.sleep = clock, sleep
+    self.last_published_ns = None
+    self.last_wait_ns = 0
+    self.last_publish_gap_ns = None
+
+  def wait(self):
+    start = self.clock()
+    if self.last_published_ns is not None:
+      deadline = self.last_published_ns + self.MIN_GAP_NS
+      while self.clock() < deadline:
+        self.sleep(max(0, deadline - self.clock()) / 1e9)
+    self.last_wait_ns = self.clock() - start
+
+  def published(self):
+    now = self.clock()
+    self.last_publish_gap_ns = None if self.last_published_ns is None else now - self.last_published_ns
+    self.last_published_ns = now
+
 # forward
 carlog.addHandler(ForwardingHandler(cloudlog))
 
@@ -82,6 +112,7 @@ class Car:
     self.initialized_prev = False
 
     self.last_actuators_output = structs.CarControl.Actuators()
+    self.hg_tx_pacer = HGTransmitPacer()
 
     self.params = Params()
 
@@ -237,6 +268,10 @@ class Car:
       cp_send.carParams = self.CP
       self.pm.send('carParams', cp_send)
 
+    # HG records its decision and decoded feedback alongside normal rlog streams.
+    if self.CP.carFingerprint == "HYUNDAI_AZERA_HG_LATERAL_BETA" and self.sm.frame % 10 == 0:
+      cloudlog.event("hg_controller", controller=self.CI.CC.debug, receive=self.CI.CS.diagnostics)
+
     # publish new carOutput
     co_send = messaging.new_message('carOutput')
     co_send.valid = self.sm.all_checks(['carControl'])
@@ -281,9 +316,16 @@ class Car:
 
     if self.sm.all_alive(['carControl']):
       # send car controls over can
+      hg_live = self.CP.carFingerprint == "HYUNDAI_AZERA_HG_LATERAL_BETA" and not REPLAY
+      if hg_live:
+        self.hg_tx_pacer.wait()
       now_nanos = self.can_log_mono_time if REPLAY else int(time.monotonic() * 1e9)
       self.last_actuators_output, can_sends = self.CI.apply(CC, convert_carControlSP(CC_SP), now_nanos)
       self.pm.send('sendcan', can_list_to_can_capnp(can_sends, msgtype='sendcan', valid=CS.canValid))
+      if hg_live and can_sends:
+        self.hg_tx_pacer.published()
+        self.CI.CC.debug.update(publish_gap_ns=self.hg_tx_pacer.last_publish_gap_ns,
+                                publish_wait_ns=self.hg_tx_pacer.last_wait_ns)
 
       self.CC_prev = CC
 
