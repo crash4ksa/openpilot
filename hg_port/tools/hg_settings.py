@@ -61,7 +61,7 @@ def row(name, value, expected=None):
       changed.append(name)
       if LIVE_CHILD:
         print("@changed " + name)
-  print(f"  {name:<19}{value:<35}{mark}")
+  print(f"  {name:<19}{value:<38}{mark}")
 
 
 def constants(path, cfg=None):
