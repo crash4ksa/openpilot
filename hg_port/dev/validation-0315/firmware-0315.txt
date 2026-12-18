@@ -1,0 +1,6 @@
+Toolchain: xPack GNU Arm Embedded GCC 14.2.1-1.1 (rebuilds the v0.3.11 image byte for byte; see v0.3.14 records).
+v0.3.15: scons --minimal board/obj/panda.bin.signed, -Wall -Wextra -Werror, debug key
+  644a2818b59d11a3042c613b10248001c6290d03bc4a160ebe6192ef29abf4c7 (73072 bytes), version HG-BETA384-v0.3.15-unknown-DEBUG
+Source changes vs v0.3.14 (opendbc_repo/opendbc/safety/modes/hyundai_hg.h only):
+  standby (hg_standby_allowed, hg_angle_raw from SAS11 0x2B0, grace 500 ms after the driver pause),
+  hg_speed_floor_active() returns true, max_rate_up 5, max_rt_delta 150, hg_max_wheel_speed <= 5120 (160 km/h).

@@ -1,0 +1,226 @@
+.....................................F..F......F.................F...... [ 39%]
+............................FFF......................................... [ 78%]
+.....................................F.                                  [100%]
+=================================== FAILURES ===================================
+__________ test_camera_torque_is_blocked_while_other_traffic_forwards __________
+
+stack = <bench_stack.Stack object at 0x7f6d39c19b50>
+
+    def test_camera_torque_is_blocked_while_other_traffic_forwards(stack):
+      lib = stack.safety.lib
+      assert lib.safety_fwd_bus_mask(1, 0x248) == 0
+>     assert lib.safety_fwd_bus_mask(1, 0x508) == 5
+E     AssertionError: assert 0 == 5
+E      +  where 0 = <cdata 'unsigned char(*)(int, int)' 0x7f6d3aac70d6>(1, 1288)
+E      +    where <cdata 'unsigned char(*)(int, int)' 0x7f6d3aac70d6> = <cffi.api._make_ffi_library.<locals>.FFILibrary object at 0x7f6d39c28c20>.safety_fwd_bus_mask
+
+tests/test_beta.py:146: AssertionError
+______ test_live_selection_requires_explicit_record_and_intercepted_buses ______
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f6d3a006150>
+tmp_path = PosixPath('/tmp/pytest-of-agent/pytest-5/test_live_selection_requires_e0')
+
+    def test_live_selection_requires_explicit_record_and_intercepted_buses(monkeypatch, tmp_path):
+      import json
+      from opendbc.car.hyundai_hg.selection import beta_selected, BUILD_ID
+      from opendbc.car.hyundai_hg.fingerprint import fingerprint_read_only
+      path = tmp_path / "selection.json"
+      assert not beta_selected(path)
+      path.write_text(json.dumps({"build_id": "wrong", "enabled": True}))
+      assert not beta_selected(path)
+      path.write_text(json.dumps({"build_id": BUILD_ID, "enabled": True}))
+      assert beta_selected(path)
+      monkeypatch.setattr("opendbc.car.hyundai_hg.fingerprint.beta_selected", lambda: beta_selected(path))
+      assert fingerprint_read_only(lambda **kwargs: [synthetic_inputs(0)])[0] == "HYUNDAI_AZERA_HG_LATERAL_BETA"
+      from opendbc.car.can_definitions import CanData
+      no_camera_bus = [CanData(f.address, f.dat, 0) for f in synthetic_inputs(0)]
+>     assert fingerprint_read_only(lambda **kwargs: [no_camera_bus])[0] == "HYUNDAI_AZERA_HG_READ_ONLY"
+E     AssertionError: assert <CAR.HYUNDAI_..._LATERAL_BETA> == 'HYUNDAI_AZERA_HG_READ_ONLY'
+E       
+E       - HYUNDAI_AZERA_HG_READ_ONLY
+E       + HYUNDAI_AZERA_HG_LATERAL_BETA
+
+tests/test_beta.py:180: AssertionError
+----------------------------- Captured stderr call -----------------------------
+HG passive camera-independent discovery: candidate=HYUNDAI_AZERA_HG_LATERAL_BETA; no diagnostic TX
+HG passive camera-independent discovery: candidate=HYUNDAI_AZERA_HG_LATERAL_BETA; no diagnostic TX
+------------------------------ Captured log call -------------------------------
+WARNING  carlog:fingerprint.py:43 HG passive camera-independent discovery: candidate=HYUNDAI_AZERA_HG_LATERAL_BETA; no diagnostic TX
+WARNING  carlog:fingerprint.py:43 HG passive camera-independent discovery: candidate=HYUNDAI_AZERA_HG_LATERAL_BETA; no diagnostic TX
+__ test_flagged_camera_template_does_not_disarm_healthy_host_or_native_policy __
+
+    def test_flagged_camera_template_does_not_disarm_healthy_host_or_native_policy():
+      # Synthetic healthy MDPS feedback. This tests command ownership, not a
+      # counterfactual physical response to the user's altered commands.
+      stack = Stack()
+      arm(stack)
+      for i in range(10, 60):
+        frames = [CanData(f.address, with_flag13(f.dat) if f.address == 0x248 else f.dat, f.src)
+                  for f in synthetic_inputs(i)]
+        row = stack.tick(frames, 1_000_000_000 + i * 10_000_000, target_override=.05)
+>       assert row["controller"]["camera_flag13"] and not row["controller"]["output_flag13"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'camera_flag13'
+
+tests/test_bit13.py:42: KeyError
+_________________ test_generic_brake_exemption_is_only_hg_384 __________________
+
+native_pause = <bench_stack.Stack object at 0x7f6d39d2fcb0>
+
+    def test_generic_brake_exemption_is_only_hg_384(native_pause):
+      s = native_pause.safety
+      for mode, param, allowed in [(35,4480,True), (35,384,True), (35,200,False), (8,0,False), (17,0,False)]:
+        s.lib.generic_brake_case(mode,param)
+>       assert bool(s.lib.get_controls_allowed()) is allowed
+E       AssertionError: assert False is True
+E        +  where False = bool(False)
+E        +    where False = <cdata '_Bool(*)()' 0x7f6d37b8c155>()
+E        +      where <cdata '_Bool(*)()' 0x7f6d37b8c155> = <cffi.api._make_ffi_library.<locals>.FFILibrary object at 0x7f6d39cb9490>.get_controls_allowed
+E        +        where <cffi.api._make_ffi_library.<locals>.FFILibrary object at 0x7f6d39cb9490> = <bench_stack.NativeSafety object at 0x7f6d39d2e360>.lib
+
+tests/test_driver_pause.py:167: AssertionError
+_____ test_measured_payload_and_gap_after_explicit_normal_priming[sample0] _____
+
+tmp_path = PosixPath('/tmp/pytest-of-agent/pytest-5/test_measured_payload_and_gap_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f6d3a0a53a0>
+sample = {'interval_us': 6875, 'data': '00040206', 'previous_counter': 7, 'timing_credit_us': 500}
+
+    @pytest.mark.parametrize('sample', MEASURED['rows'])
+    def test_measured_payload_and_gap_after_explicit_normal_priming(tmp_path, monkeypatch, sample):
+      # The raw gap/payload/counter below are measured. Earlier intervals are NOT
+      # in the supplied text; four 10 ms priming requests are explicit stimuli.
+      shutil.copytree(ROOT/'opendbc_repo', tmp_path/'opendbc_repo')
+      path = Path('opendbc_repo/opendbc/safety/modes/hyundai_hg.h')
+      shutil.copyfile(ROOT/'previous_payload'/path, tmp_path/path)
+      shutil.copyfile(ROOT/'previous_payload/opendbc_repo/opendbc/safety/safety.h',tmp_path/'opendbc_repo/opendbc/safety/safety.h')
+      new = NativeSafety()
+      monkeypatch.setattr(bench_stack, 'ROOT', tmp_path)
+      old = NativeSafety()
+      old.lib.select_hg_for_host_test(384)
+      for s in (old, new):
+        s.lib.set_timer(1_000_000)
+        for f in synthetic_inputs(0, speed_kph=0, gear=0, brake=True, driver=1):
+          bus = f.src
+          assert s.lib.safety_rx_hook(s.packet(f.address, f.dat, bus))
+        count = sample['previous_counter']
+        for i in range(4):
+>         assert send(s, 1_000_000+i*10_000, count-3+i,bus=2)
+E         assert False
+E          +  where False = send(<bench_stack.NativeSafety object at 0x7f6d39dad940>, (1000000 + (0 * 10000)), ((7 - 3) + 0), bus=2)
+
+tests/test_timing_credit.py:65: AssertionError
+_____ test_measured_payload_and_gap_after_explicit_normal_priming[sample1] _____
+
+tmp_path = PosixPath('/tmp/pytest-of-agent/pytest-5/test_measured_payload_and_gap_1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f6d39d49460>
+sample = {'interval_us': 7023, 'data': '00040105', 'previous_counter': 3, 'timing_credit_us': 500}
+
+    @pytest.mark.parametrize('sample', MEASURED['rows'])
+    def test_measured_payload_and_gap_after_explicit_normal_priming(tmp_path, monkeypatch, sample):
+      # The raw gap/payload/counter below are measured. Earlier intervals are NOT
+      # in the supplied text; four 10 ms priming requests are explicit stimuli.
+      shutil.copytree(ROOT/'opendbc_repo', tmp_path/'opendbc_repo')
+      path = Path('opendbc_repo/opendbc/safety/modes/hyundai_hg.h')
+      shutil.copyfile(ROOT/'previous_payload'/path, tmp_path/path)
+      shutil.copyfile(ROOT/'previous_payload/opendbc_repo/opendbc/safety/safety.h',tmp_path/'opendbc_repo/opendbc/safety/safety.h')
+      new = NativeSafety()
+      monkeypatch.setattr(bench_stack, 'ROOT', tmp_path)
+      old = NativeSafety()
+      old.lib.select_hg_for_host_test(384)
+      for s in (old, new):
+        s.lib.set_timer(1_000_000)
+        for f in synthetic_inputs(0, speed_kph=0, gear=0, brake=True, driver=1):
+          bus = f.src
+          assert s.lib.safety_rx_hook(s.packet(f.address, f.dat, bus))
+        count = sample['previous_counter']
+        for i in range(4):
+>         assert send(s, 1_000_000+i*10_000, count-3+i,bus=2)
+E         assert False
+E          +  where False = send(<bench_stack.NativeSafety object at 0x7f6d39d4a540>, (1000000 + (0 * 10000)), ((3 - 3) + 0), bus=2)
+
+tests/test_timing_credit.py:65: AssertionError
+_____ test_measured_payload_and_gap_after_explicit_normal_priming[sample2] _____
+
+tmp_path = PosixPath('/tmp/pytest-of-agent/pytest-5/test_measured_payload_and_gap_2')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f6d39c3b4d0>
+sample = {'interval_us': 6220, 'data': '00840185', 'previous_counter': 5, 'timing_credit_us': 500}
+
+    @pytest.mark.parametrize('sample', MEASURED['rows'])
+    def test_measured_payload_and_gap_after_explicit_normal_priming(tmp_path, monkeypatch, sample):
+      # The raw gap/payload/counter below are measured. Earlier intervals are NOT
+      # in the supplied text; four 10 ms priming requests are explicit stimuli.
+      shutil.copytree(ROOT/'opendbc_repo', tmp_path/'opendbc_repo')
+      path = Path('opendbc_repo/opendbc/safety/modes/hyundai_hg.h')
+      shutil.copyfile(ROOT/'previous_payload'/path, tmp_path/path)
+      shutil.copyfile(ROOT/'previous_payload/opendbc_repo/opendbc/safety/safety.h',tmp_path/'opendbc_repo/opendbc/safety/safety.h')
+      new = NativeSafety()
+      monkeypatch.setattr(bench_stack, 'ROOT', tmp_path)
+      old = NativeSafety()
+      old.lib.select_hg_for_host_test(384)
+      for s in (old, new):
+        s.lib.set_timer(1_000_000)
+        for f in synthetic_inputs(0, speed_kph=0, gear=0, brake=True, driver=1):
+          bus = f.src
+          assert s.lib.safety_rx_hook(s.packet(f.address, f.dat, bus))
+        count = sample['previous_counter']
+        for i in range(4):
+>         assert send(s, 1_000_000+i*10_000, count-3+i,bus=2)
+E         assert False
+E          +  where False = send(<bench_stack.NativeSafety object at 0x7f6d39c399a0>, (1000000 + (0 * 10000)), ((5 - 3) + 0), bus=2)
+
+tests/test_timing_credit.py:65: AssertionError
+___ test_native_acceptance_matches_v037_outside_changed_ems_and_speed_cases ____
+
+tmp_path = PosixPath('/tmp/pytest-of-agent/pytest-5/test_native_acceptance_matches0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f6d39d51bb0>
+
+    def test_native_acceptance_matches_v037_outside_changed_ems_and_speed_cases(tmp_path, monkeypatch):
+      # Compile both actual policies and run identical time/RX/TX input sequences.
+      # No vehicle/transport model is claimed. Normal >=8 ms intervals, input
+      # interlocks and malformed requests retain the previous decisions.
+      shutil.copytree(ROOT/'opendbc_repo', tmp_path/'opendbc_repo')
+      path = Path('opendbc_repo/opendbc/safety/modes/hyundai_hg.h')
+      shutil.copyfile(ROOT/'previous_payload'/path, tmp_path/path)
+      shutil.copyfile(ROOT/'previous_payload/opendbc_repo/opendbc/safety/safety.h', tmp_path/'opendbc_repo/opendbc/safety/safety.h')
+      new = NativeSafety()
+      monkeypatch.setattr(bench_stack, 'ROOT', tmp_path)
+      old = NativeSafety()
+      old.lib.select_hg_for_host_test(384)
+      rng = random.Random(27)
+      now, tx_count = 1_000_000, 0
+      for i in range(700):
+        now += rng.choice([8000, 10000, 10000, 11000, 110000])
+        # Compare outside the intentionally changed 0..50 km/h region.
+        inputs = synthetic_inputs(i, speed_kph=rng.choice([60, 60, 60, 91]),
+                                  button=(i%30 == 5), driver=rng.choice([0, 0, 30]),
+                                  brake=False)
+        for s in (new, old): s.lib.set_timer(now)
+        for frame in inputs:
+          old_bus = frame.src
+          results = [bool(old.lib.safety_rx_hook(old.packet(frame.address, frame.dat, old_bus))),
+                     bool(new.lib.safety_rx_hook(new.packet(frame.address, frame.dat, frame.src)))]
+          assert results[0] == results[1]
+          # New EMS monitoring may cancel earlier within the same RX batch.
+          assert not new.lib.get_controls_allowed() or old.lib.get_controls_allowed()
+        assert old.lib.get_controls_allowed() == new.lib.get_controls_allowed()
+        active = rng.choice([False, False, True])
+        torque = rng.choice([0, 1, -1, 4, 384]) if active else 0
+        data = pack_request(bytes.fromhex('00040004'), torque, active, tx_count&15)
+        tx_count += 1
+        results = [bool(old.lib.safety_tx_hook(old.packet(0x248, data, 2))),
+                   bool(new.lib.safety_tx_hook(new.packet(0x248, data, 2)))]
+>       assert results[0] == results[1]
+E       assert False == True
+
+tests/test_native_trace.py:150: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_beta.py::test_camera_torque_is_blocked_while_other_traffic_forwards
+FAILED tests/test_beta.py::test_live_selection_requires_explicit_record_and_intercepted_buses
+FAILED tests/test_bit13.py::test_flagged_camera_template_does_not_disarm_healthy_host_or_native_policy
+FAILED tests/test_driver_pause.py::test_generic_brake_exemption_is_only_hg_384
+FAILED tests/test_timing_credit.py::test_measured_payload_and_gap_after_explicit_normal_priming[sample0]
+FAILED tests/test_timing_credit.py::test_measured_payload_and_gap_after_explicit_normal_priming[sample1]
+FAILED tests/test_timing_credit.py::test_measured_payload_and_gap_after_explicit_normal_priming[sample2]
+FAILED tests/test_native_trace.py::test_native_acceptance_matches_v037_outside_changed_ems_and_speed_cases
+8 failed, 175 passed in 45.86s
+Temporary fault occurred: 0x1

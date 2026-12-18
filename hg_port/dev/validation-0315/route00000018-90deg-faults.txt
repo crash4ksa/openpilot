@@ -1,0 +1,7 @@
+Route 00000018--aa25cb5ab2 (Dec 18, v0.3.14 + hg_rates + hg_release, profile B): MDPS fault onsets
+   130.60s angle  +396.1 speed   8.7 driver 167..705 comma torque 0; request while >=85 deg: on 76, off 2, on 49
+   187.44s angle  +344.0 speed  10.0 driver 55..640 comma torque 0; request while >=85 deg: on 76, off 2, on 39
+   209.56s angle  +288.2 speed  13.9 driver 86..673 comma torque 0; request while >=85 deg: on 77, off 2, on 38
+   231.17s angle  -227.7 speed   6.7 driver -658..-398 comma torque 0; request while >=85 deg: on 77, off 2, on 39
+   258.13s angle  +279.6 speed  12.0 driver 472..562 comma torque 0; request while >=85 deg: on 75, off 3, on 39
+   313.27s angle  +326.9 speed  16.0 driver 285..623 comma torque 0; request while >=85 deg: on 76, off 2, on 39

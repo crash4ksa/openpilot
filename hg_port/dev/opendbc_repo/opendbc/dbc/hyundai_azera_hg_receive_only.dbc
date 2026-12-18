@@ -1,0 +1,151 @@
+VERSION "Azera HG SavvyCAN captures - receive-side candidates, rev 6"
+
+NS_ :
+    CM_
+    VAL_
+
+BS_:
+
+BU_: LOGGER
+
+BO_ 80 AZERA_SWITCHES_050: 4 Vector__XXX
+ SG_ RightStalk : 20|1@1+ (1,0) [0|1] "" LOGGER
+ SG_ LeftStalk : 21|1@1+ (1,0) [0|1] "" LOGGER
+ SG_ LkasButton : 28|1@1+ (1,0) [0|1] "" LOGGER
+
+BO_ 357 AZERA_MDPS_TORQUE_165: 8 Vector__XXX
+ SG_ DriverTorqueInverted : 0|12@1+ (0.01,-20.48) [-20.48|20.47] "Nm" LOGGER
+ SG_ MotorOutputRaw : 12|12@1+ (1,-2048) [-2048|2047] "count" LOGGER
+ SG_ Counter : 48|4@1+ (1,0) [0|15] "" LOGGER
+ SG_ Checksum : 56|8@1+ (1,0) [0|255] "" LOGGER
+
+BO_ 544 AZERA_ESC_DYNAMICS_220: 8 Vector__XXX
+ SG_ LateralAccel : 0|11@1+ (0.01,-10.23) [-10.23|10.24] "m/s^2" LOGGER
+ SG_ LongitudinalAccel : 16|11@1+ (0.01,-10.23) [-10.23|10.24] "m/s^2" LOGGER
+ SG_ BrakePressureRaw : 32|12@1+ (1,0) [0|4095] "count" LOGGER
+ SG_ YawRate : 48|13@1+ (0.01,-40.95) [-40.95|40.96] "deg/s" LOGGER
+
+BO_ 584 AZERA_LKAS_REQUEST_248: 4 Vector__XXX
+ SG_ TorqueRequest : 0|11@1+ (1,-1024) [-1024|1023] "count" LOGGER
+ SG_ RequestActive : 12|1@1+ (1,0) [0|1] "" LOGGER
+ SG_ Counter : 14|4@1+ (1,0) [0|15] "" LOGGER
+ SG_ Checksum : 24|8@1+ (1,0) [0|255] "" LOGGER
+
+BO_ 592 AZERA_MDPS_STATUS_250: 4 Vector__XXX
+ SG_ DriverTorque : 0|11@1+ (1,-1024) [-1024|1023] "count" LOGGER
+ SG_ MdpsDefCandidate : 11|1@1+ (1,0) [0|1] "" LOGGER
+ SG_ ToiUnavailCandidate : 12|1@1+ (1,0) [0|1] "" LOGGER
+ SG_ ToiActive : 13|1@1+ (1,0) [0|1] "" LOGGER
+ SG_ ToiFault : 14|1@1+ (1,0) [0|1] "" LOGGER
+ SG_ FailStat : 15|1@1+ (1,0) [0|1] "" LOGGER
+ SG_ Counter : 16|4@1+ (1,0) [0|15] "" LOGGER
+ SG_ Checksum : 24|8@1+ (1,0) [0|255] "" LOGGER
+
+BO_ 608 AZERA_ENGINE_260: 8 Vector__XXX
+ SG_ GasPressedRaw : 62|2@1+ (1,0) [0|3] "" LOGGER
+
+BO_ 688 AZERA_STEER_ANGLE_2B0: 5 Vector__XXX
+ SG_ SteeringAngle : 0|16@1- (0.1,0) [-3276.8|3276.7] "deg" LOGGER
+ SG_ SteeringRate : 16|8@1+ (4,0) [0|1016] "deg/s" LOGGER
+ SG_ SensorStatus : 24|8@1+ (1,0) [0|255] "" LOGGER
+ SG_ Counter : 32|4@1+ (1,0) [0|15] "" LOGGER
+ SG_ Checksum : 36|4@1+ (1,0) [0|15] "" LOGGER
+
+BO_ 809 AZERA_ENGINE_329: 8 Vector__XXX
+ SG_ BrakeSwitch : 32|2@1+ (1,0) [0|3] "" LOGGER
+ SG_ AcceleratorPedal : 48|8@1+ (0.390625,0) [0|99.609375] "%" LOGGER
+
+BO_ 928 AZERA_CAMERA_3A0: 6 Vector__XXX
+ SG_ RawByte1 : 0|8@1+ (1,0) [0|255] "" LOGGER
+ SG_ RawByte5 : 32|8@1+ (1,0) [0|255] "" LOGGER
+
+BO_ 1056 AZERA_CRUISE_DISPLAY_420: 8 Vector__XXX
+ SG_ CruiseDisplayStateRaw : 0|8@1+ (1,0) [0|255] "" LOGGER
+ SG_ CruiseDisplayCounter : 12|4@1+ (1,0) [0|15] "" LOGGER
+
+BO_ 1072 AZERA_BRAKE_STATUS_430: 8 Vector__XXX
+ SG_ BrakePressedCandidate : 46|1@1+ (1,0) [0|1] "" LOGGER
+
+BO_ 1200 AZERA_WHEEL_SPEEDS_4B0: 8 Vector__XXX
+ SG_ WheelSpeedFL : 0|14@1+ (0.03125,0) [0|511.96875] "km/h" LOGGER
+ SG_ WheelSpeedFR : 16|14@1+ (0.03125,0) [0|511.96875] "km/h" LOGGER
+ SG_ WheelSpeedRL : 32|14@1+ (0.03125,0) [0|511.96875] "km/h" LOGGER
+ SG_ WheelSpeedRR : 48|14@1+ (0.03125,0) [0|511.96875] "km/h" LOGGER
+
+BO_ 1288 AZERA_LKAS_CLUSTER_508: 5 Vector__XXX
+ SG_ SysState : 2|4@1+ (1,0) [0|15] "" LOGGER
+ SG_ SysWarning : 6|4@1+ (1,0) [0|15] "" LOGGER
+ SG_ LeftDepartureWarning : 10|2@1+ (1,0) [0|3] "" LOGGER
+ SG_ RightDepartureWarning : 12|2@1+ (1,0) [0|3] "" LOGGER
+ SG_ ClusterCounter : 14|2@1+ (1,0) [0|3] "" LOGGER
+
+BO_ 1342 AZERA_CAMERA_53E: 6 Vector__XXX
+ SG_ RawStatus : 0|48@1+ (1,0) [0|281474976710655] "" LOGGER
+
+BO_ 1435 AZERA_GEAR_59B: 8 Vector__XXX
+ SG_ GearRaw : 8|8@1+ (1,0) [0|255] "" LOGGER
+ SG_ GearCounterRaw : 62|2@1+ (1,0) [0|3] "" LOGGER
+
+BO_ 1508 AZERA_MDPS_LAMP_5E4: 3 Vector__XXX
+ SG_ RawStatus : 0|24@1+ (1,0) [0|16777215] "" LOGGER
+
+BO_ 1680 AZERA_BODY_690: 8 Vector__XXX
+ SG_ DriverDoorOpen : 6|1@1+ (1,0) [0|1] "" LOGGER
+ SG_ SeatbeltUnlatched : 16|1@1+ (1,0) [0|1] "" LOGGER
+ SG_ TurnLampRaw : 24|2@1+ (1,0) [0|3] "" LOGGER
+ SG_ HazardSwitch : 49|1@1+ (1,0) [0|1] "" LOGGER
+ SG_ TurnCounter : 50|4@1+ (1,0) [0|15] "" LOGGER
+
+CM_ "For offline receive-side analysis only. Sign convention confirmed on the road: positive is left, negative is right, for steering angle, yaw rate, 0x248 request, 0x250 driver torque and 0x165 motor output. This file does not establish brake disengagement semantics or any safe actuation limits. 0x248 is defined here so the stock camera can be read; it is not a transmit definition. Cruise button values are not reproduced in any capture and are omitted.";
+CM_ BO_ 80 "Switch module, 5 Hz. Idle payload on this car is 00 03 00 03.";
+CM_ SG_ 80 LkasButton "D4 bit 4. Set for 3 frames at 149.3 s in alll-hard.csv, 0.15 s before the cluster went from Off to Active. One press observed; matches the owner's earlier 0x13 note.";
+CM_ SG_ 80 LeftStalk "D3 bit 5. Steady while the stalk is held left; three presses in the labelled recording.";
+CM_ SG_ 80 RightStalk "D3 bit 4. Steady while the stalk is held right; three presses in the labelled recording.";
+CM_ SG_ 608 GasPressedRaw "D8 bits 7:6, nonzero when the accelerator is pressed. Agrees with 0x329 AcceleratorPedal > 0 on 99.9 percent of frames. Same position the upstream Hyundai safety code reads.";
+CM_ SG_ 809 BrakeSwitch "Engine ECU view of the brake switch: 1 released, 2 pressed. Agrees with 0x430 BrakePressedCandidate on 99.8 percent of frames with edges within 0.03 s, and goes to 2 before pressure builds, so it follows the pedal rather than pressure.";
+CM_ SG_ 809 AcceleratorPedal "D7. Zero when released; larger values go with stronger acceleration. Always zero while the brake is pressed. Percent scale taken from the later EMS12 layout.";
+CM_ BO_ 357 "Sent by the MDPS (disappears when the MDPS is unplugged). Layout matches the last three bytes of the later Hyundai MDPS12 frame. Checksum is the XOR of D1 through D7.";
+CM_ SG_ 357 DriverTorqueInverted "Same torsion-bar measurement as 0x250 DriverTorque but with opposite sign: 0x250 counts = -1.28 x raw offset counts here, within 2 counts on 99.9 percent of frames. The 0.01 Nm scale is taken from the later MDPS12 layout and is not independently calibrated. Saturates at +/-10.00.";
+CM_ SG_ 357 MotorOutputRaw "After 0x248 was lost mid-assist this stayed at the last commanded level for about 0.5 s, then dropped to about zero within 0.05 s. Assist/overlay output candidate. Same sign as the 0x248 request. Saturates at +/-900 counts at the steering stops. Unit not calibrated.";
+CM_ BO_ 544 "ESC dynamics. Field positions differ from the later ESP12 frame on the same ID.";
+CM_ SG_ 544 LongitudinalAccel "Correlation 0.94 with wheel-speed derivative in alll-hard.csv.";
+CM_ SG_ 544 BrakePressureRaw "D5 + 256*(D6 low nibble). Observed 0 to 361 counts; 0.1 bar per count is likely but unverified.";
+CM_ SG_ 544 YawRate "Positive in left turns. Clips at +/-40.95 in the U-turn.";
+CM_ BO_ 584 "Sent by the transplanted i40 camera at 100 Hz; disappears together with 0x508 on each of four camera unplugs. Checksum D4 = (D1+D2+D3) & 0xFF.";
+CM_ SG_ 584 TorqueRequest "Observed stock range -218 to +200 counts, per-frame change at most +4 / -6, and always zero on the first and last active frame. These are observations of the camera, not validated limits.";
+CM_ BO_ 592 "Sent by the MDPS at 100 Hz. Layout matches the first four bytes of the later Hyundai MDPS12 frame. Checksum D4 = (D1+D2+D3) & 0xFF.";
+CM_ SG_ 592 DriverTorque "Torsion-bar torque in the same count units as the 0x248 request (1/128 Nm per count if the later MDPS12 scale applies). Clips at -1024 and can wrap at the positive extreme against the steering stops.";
+CM_ SG_ 592 ToiActive "Follows 0x248 RequestActive within one frame on every transition. Stayed 1 while the driver resisted; it is not a driver-override flag.";
+CM_ SG_ 592 ToiUnavailCandidate "Position taken from the later MDPS12 layout. Never set in any capture, so the meaning is unverified on this car. Same for MdpsDefCandidate.";
+CM_ SG_ 592 ToiFault "Set together with FailStat 0.48 and 0.51 s after 0x248 disappeared while the overlay was active (two events in active-unplug.csv). ToiActive cleared in the same frame. Not latched: both bits cleared within 0.03 s of 0x248 returning. Not set when 0x248 disappeared with the overlay inactive.";
+CM_ SG_ 592 FailStat "Always changed together with ToiFault in the captures.";
+CM_ BO_ 688 "Sent by the MDPS at 100 Hz (steering angle sensor layout SAS11). Checksum nibble is the XOR of all other nibbles.";
+CM_ SG_ 688 SteeringAngle "Lock to lock measured -609.6 to +593.5 deg. Positive is left.";
+CM_ SG_ 688 SensorStatus "Constant 0x07 in all captures.";
+CM_ SG_ 1056 CruiseDisplayStateRaw "D1 whole byte. Off 0x00, Ready 0x20 and On 0x28 were all observed in cruse-status.csv using owner-provided cluster labels. Button and brake causation are not established.";
+CM_ SG_ 1056 CruiseDisplayCounter "D2 bits 7:4, increases modulo 16.";
+CM_ SG_ 1072 BrakePressedCandidate "D6 bit 6. Correlates with pressure. Validate driver-pedal input versus stock cruise braking or hold before using for disengagement.";
+CM_ BO_ 1200 "Matches the later WHL_SPD11 layout. The top two bits of D2 and D4 carry a counter.";
+CM_ BO_ 1288 "Sent by the camera (disappears when it is unplugged). Display half of the later LKAS11 frame; the torque half lives in 0x248. D3 to D5 are constant 60 00 00.";
+CM_ SG_ 1288 SysState "Display status only; not equivalent to 0x248 RequestActive. 2 was shown for 9.5 s after the camera was re-plugged while driving. 0 seen for about 0.8 s after the hands-off shutdown.";
+CM_ SG_ 1288 SysWarning "4 = keep hands on wheel (owner label, D2 bit 0). 9 = shown for about 2 s when LKAS switched itself off after the hands-on warning was ignored.";
+CM_ SG_ 1288 LeftDepartureWarning "Value 2 (D2 bit 3) is the owner-labelled left departure warning.";
+CM_ SG_ 1288 RightDepartureWarning "Value 2 (D2 bit 5) is the owner-labelled right departure warning.";
+CM_ BO_ 1342 "Sent by the camera at 10 Hz (disappears when it is unplugged). All zero in every capture.";
+CM_ BO_ 928 "Sent by the camera at 20 Hz (disappears when it is unplugged). Only D1 and D5 vary; meaning unknown.";
+CM_ SG_ 1435 GearRaw "Observed startup sequence 0x00, 0x07, 0x06, 0x05 agrees with the supplied P, R, N, D mapping. 0x08 Sport was not observed.";
+CM_ SG_ 1435 GearCounterRaw "D8 bits 7:6, normally decrements modulo 4.";
+CM_ BO_ 1508 "Sent by the MDPS at 10 Hz. All three bytes were zero in every capture; probably the steering warning lamp or fault status.";
+CM_ BO_ 1680 "Body status, 10 Hz. Signals verified in the labelled stationary recording (left x3, right x3, hazards x3, door x3, belt x3).";
+CM_ SG_ 1680 TurnLampRaw "D4 low two bits. Lamp state, so it blinks at about 0.35 s on / 0.35 s off: 1 left, 2 right, 3 hazards. Use the 0x050 stalk bits for a steady signal.";
+CM_ SG_ 1680 DriverDoorOpen "D1 bit 6. Three open/close cycles; 0 in every driving log. Only the door the owner opened is covered; other doors are unverified.";
+CM_ SG_ 1680 SeatbeltUnlatched "D3 bit 0. 1 = unlatched: it is 0 in every driving log, and each change to 1 started the cluster belt lamp blinking (0x018 D1 bit 3).";
+CM_ SG_ 1680 HazardSwitch "D7 bit 1. Steady while hazards were on.";
+CM_ SG_ 1680 TurnCounter "D7 bits 5:2, increases modulo 16.";
+
+VAL_ 809 BrakeSwitch 1 "Released" 2 "Pressed" ;
+VAL_ 1056 CruiseDisplayStateRaw 0 "Off" 32 "Ready" 40 "On" ;
+VAL_ 1288 SysState 0 "Off" 1 "ReadyNoControl" 2 "AfterCameraRestart" 3 "ActiveBothLanes" 4 "ActiveNotAssisting" 5 "SingleLaneCandidateA" 6 "SingleLaneCandidateB" ;
+VAL_ 1288 SysWarning 0 "None" 4 "KeepHandsOnWheel" 9 "LkasSwitchedOffHandsOff" ;
+VAL_ 1435 GearRaw 0 "Park" 7 "Reverse" 6 "Neutral" 5 "Drive" ;
+VAL_ 1680 TurnLampRaw 0 "Off" 1 "Left" 2 "Right" 3 "Hazards" ;

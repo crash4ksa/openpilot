@@ -1,0 +1,1 @@
+{"result": "PASS", "checks": "imports, no-input inhibition, PID parameters, rates 5/5, cap 250, floor 51, 90-degree cut, standby, 160 km/h, encoding, F4 signature", "physical_mdps_validation": false, "can_tx": 0}

@@ -1,0 +1,16 @@
+{
+  "route": "00000027--b3474f9878",
+  "segments": [
+    0,
+    2,
+    4
+  ],
+  "physical_camera_bus": 2,
+  "stock_248_frames": 18305,
+  "reserved_patterns": {
+    "0x0": 18305
+  },
+  "bad_checksums": 0,
+  "zero_inactive_flag13_clear_frames": 17525,
+  "scope": "Existing recorded camera format only. Does not prove startup without camera."
+}

@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Azera HG v0.3.7: car CAN0 / camera CAN1 / MDPS CAN2.
+
+Installer revision 11: --apply also handles passive MOCK sessions only after
+independent fresh raw-CAN HG identity, P/brake, MDPS and relay-path checks.
+This exception cannot select beta; --enable still requires a healthy HG session.
+
+Self-contained upgrade for the exact installed v0.3.6, original comma three
+(DOS / STM32F4). The encoded archive contains source, tests, the installer and
+the signed F4 application. No download, pip install or device-side compilation.
+
+Physical CAN pairs must be rewired with vehicle/comma power OFF. Software
+cannot move harness pins. Keep OEM power/ground/ignition wiring intact.
+
+After copying this file to /data, with normal onroad/dashcam screen, P + brake,
+OffroadMode OFF and JoystickDebugMode OFF:
+
+  python3 /data/HG_Move_MDPS_CAN2.py --prepare && sudo reboot
+  # Wait for reboot and read-only dashcam, then reconnect SSH:
+  python3 /data/HG_Move_MDPS_CAN2.py --apply && sudo reboot
+  # Wait for the new F4 application / read-only dashcam:
+  python3 /data/HG_Move_MDPS_CAN2.py --enable && sudo reboot
+  # Remain parked; do not press LKAS:
+  python3 /data/HG_Move_MDPS_CAN2.py --check-buses
+
+Each reboot ends the SSH session: run one stage at a time. A failed command
+must be resolved; never force an unknown base/hash or remove a safety gate.
+The output remains bounded to 384 counts, +4/-6, with real CAN speed limits
+50/45/90 km/h. This upgrade does not implement a speed-spoofing experiment.
+
+Reverting: --disable, reboot into read-only, then --rollback, reboot.
+Restore original physical wiring before enabling the old v0.3.6 package.
+--verify-package verifies/extracts the bundle without touching runtime files.
+"""
+import argparse
+import base64
+import hashlib
+import io
+import os
+from pathlib import Path, PurePosixPath
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+BUNDLE_NAME = 'azera-hg-lateral-beta-v037-r2'
+BUNDLE_SHA256 = '@@BUNDLE_SHA256@@'
+_ARCHIVE_B85 = b'''@@ARCHIVE_B85@@'''
+
+
+def extract_bundle(destination):
+  archive = base64.b85decode(b''.join(_ARCHIVE_B85.split()))
+  if hashlib.sha256(archive).hexdigest() != BUNDLE_SHA256:
+    raise RuntimeError('Embedded bundle checksum mismatch; download the original file again')
+  if destination.is_symlink():
+    raise RuntimeError('Refusing a symlink package destination')
+  with zipfile.ZipFile(io.BytesIO(archive)) as z:
+    entries=[]
+    seen=set()
+    for info in z.infolist():
+      p=PurePosixPath(info.filename)
+      if p.is_absolute() or '..' in p.parts or not p.parts or p.parts[0]!=BUNDLE_NAME:
+        raise RuntimeError('Invalid embedded archive path')
+      if info.is_dir():
+        continue
+      rel=Path(*p.parts[1:])
+      if str(rel)=='.' or rel in seen or stat.S_ISLNK(info.external_attr >> 16):
+        raise RuntimeError('Invalid or duplicate archive entry')
+      seen.add(rel)
+      mode=0o644 | ((info.external_attr >> 16) & 0o111)
+      entries.append((rel,z.read(info),mode))
+    if not entries or sum(len(data) for _,data,_ in entries)>64*1024*1024:
+      raise RuntimeError('Unexpected bundle size')
+    if destination.exists():
+      if not destination.is_dir():
+        raise RuntimeError('Package destination is not a directory')
+      for rel,data,_ in entries:
+        target=destination/rel
+        if target.is_symlink() or not target.resolve().is_relative_to(destination.resolve()):
+          raise RuntimeError('Unexpected package symlink: '+str(rel))
+        if not target.is_file() or target.read_bytes()!=data:
+          raise RuntimeError('Existing package file differs; preserved: '+str(target))
+      return destination
+    destination.parent.mkdir(parents=True,exist_ok=True)
+    temporary=Path(tempfile.mkdtemp(prefix='hg-v037-',dir=destination.parent))
+    try:
+      for rel,data,mode in entries:
+        target=temporary/rel
+        target.parent.mkdir(parents=True,exist_ok=True)
+        target.write_bytes(data)
+        target.chmod(mode)
+      # Atomic directory installation. Do not replace any existing package.
+      if destination.exists():
+        raise RuntimeError('Package destination appeared during extraction')
+      os.rename(temporary,destination)
+    finally:
+      if temporary.exists():
+        shutil.rmtree(temporary)
+  return destination
+
+
+def main():
+  parser=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
+  parser.add_argument('--root',type=Path,default=Path('/data/openpilot'))
+  parser.add_argument('--package-dir',type=Path)
+  parser.add_argument('--seconds',type=int)
+  actions=parser.add_mutually_exclusive_group(required=True)
+  names=('prepare','apply','enable','disable','status','check-buses','trace','rollback','recover','verify-package')
+  for name in names:
+    actions.add_argument('--'+name,action='store_true')
+  args=parser.parse_args()
+  root=args.root.resolve()
+  destination=args.package_dir if args.package_dir is not None else root.parent/BUNDLE_NAME
+  package=extract_bundle(destination.absolute())
+  print('HG_BUS_MOVE_REVISION: 2',flush=True)
+  print('HG_BUS_MOVE: v0.3.7 | car=CAN0 camera=CAN1 MDPS=CAN2',flush=True)
+  if args.verify_package:
+    sys.path.insert(0,str(package))
+    import installer_core
+    from verify import verify_firmware
+    data=installer_core.manifest()
+    verify_firmware(package/'payload/panda/board/obj/panda.bin.signed',data['firmware'])
+    print('PACKAGE_VERIFIED:',package)
+    print('No runtime files, parameters, firmware or CAN were changed.')
+    return
+  if args.check_buses:
+    command=[sys.executable,str(package/'check_buses.py'),'--root',str(root),'--seconds',str(8 if args.seconds is None else args.seconds)]
+  elif args.trace:
+    command=[sys.executable,str(package/'trace_idle.py'),'--root',str(root),'--seconds',str(60 if args.seconds is None else args.seconds)]
+  else:
+    mapping={'prepare':'prepare-upgrade','apply':'upgrade','enable':'enable','disable':'disable',
+             'status':'status','rollback':'rollback-buses','recover':'recover-upgrade'}
+    action=next(target for key,target in mapping.items() if getattr(args,key))
+    command=[sys.executable,str(package/'install.py'),'--root',str(root),'--'+action]
+  result=subprocess.run(command,check=False)
+  raise SystemExit(result.returncode)
+
+
+if __name__=='__main__':
+  try:
+    main()
+  except (RuntimeError,OSError,ValueError,zipfile.BadZipFile) as error:
+    print('ERROR:',error,file=sys.stderr)
+    raise SystemExit(1)

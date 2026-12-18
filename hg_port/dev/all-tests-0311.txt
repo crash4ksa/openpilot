@@ -1,0 +1,181 @@
+........................................................................ [ 13%]
+........................................................................ [ 26%]
+........................................................................ [ 39%]
+........................................................................ [ 52%]
+...........................F............F.........F........F............ [ 65%]
+........................................................................ [ 78%]
+........................................................................ [ 92%]
+...........................................                              [100%]
+=================================== FAILURES ===================================
+___ test_mock_can_upgrade_only_with_live_raw_proof_and_no_parameter_changes ____
+
+schema_root = PosixPath('/tmp/pytest-of-agent/pytest-6/test_mock_can_upgrade_only_wit0/openpilot')
+capsys = <_pytest.capture.CaptureFixture object at 0x7f4f55bc5af0>
+
+    def test_mock_can_upgrade_only_with_live_raw_proof_and_no_parameter_changes(schema_root,capsys):
+      live=UnidentifiedLive()
+      before=deepcopy(live.params.data)
+>     run(schema_root,live)
+
+tests/test_migration_guard.py:49: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_migration_guard.py:42: in run
+    a.require_awake_readonly(root,live.params,messaging=live,car=live.car,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+root = PosixPath('/tmp/pytest-of-agent/pytest-6/test_mock_can_upgrade_only_wit0/openpilot')
+params = <tests.test_activation.Params object at 0x7f4f538adb80>
+messaging = <tests.test_migration_guard.UnidentifiedLive object at 0x7f4f55bc6a50>
+car = namespace(CarParams=namespace(from_bytes=<function FakeLive.__init__.<locals>.<lambda> at 0x7f4f55bee3e0>))
+clock = <function run.<locals>.<lambda> at 0x7f4f55bef6a0>
+allow_mock_upgrade = True
+
+    def require_awake_readonly(root, params, *, messaging=None, car=None, clock=time.monotonic, allow_mock_upgrade=False):
+      check_params(params)
+      schema = root / "cereal/car.capnp"
+      require(schema.is_symlink() and schema.resolve() == (root / "opendbc_repo/opendbc/car/car.capnp").resolve(),
+              "Unexpected cereal schema link.")
+      sys.path[:0] = [str(root), str(root.parent)]
+      if messaging is None:
+        import cereal.messaging as messaging
+      if car is None:
+        from cereal import car
+      raw = params.get("CarParams")
+      require(bool(raw), "CarParams missing; wait for HG read-only identification.")
+      with car.CarParams.from_bytes(raw) as cp:
+        check_car_params(cp, allow_mock_upgrade=allow_mock_upgrade)
+        mock_upgrade = cp.carFingerprint == "MOCK"
+    
+      sm = messaging.SubMaster(list(SERVICES))
+      can = messaging.sub_sock("can", conflate=False)
+      park = ParkGate()
+      if mock_upgrade:
+        from migration_guard import MigrationGate
+        park = MigrationGate()
+        print("MOCK_UPGRADE: verifying fresh HG CAN directly; no fingerprint is forced and beta remains unselected.", flush=True)
+      needed_services = tuple(s for s in SERVICES if not (mock_upgrade and s == "carState"))
+      deadline = clock() + 8
+      window, started, updates, ps = None, None, 0, None
+      last_reason = "Waiting for fresh state streams and raw CAN"
+      print("CHECKING_AWAKE_READ_ONLY: keep P + brake for the 3-second health window.", flush=True)
+      try:
+        while clock() < deadline:
+          sm.update(20)
+          check_params(params)
+          require(params.get("CarParams") == raw, "CarParams changed during the check; selection was not changed.")
+          for msg in messaging.drain_sock(can, wait_for_one=False):
+            if not msg.valid:
+              continue
+            for frame in msg.can:
+              park.update(frame.address, frame.dat, frame.src, msg.logMonoTime / 1e9)
+              if mock_upgrade and window is not None:
+                require(park.update_error is None, park.update_error)
+            if window is not None:
+              reason = park.reason(clock())
+              require(reason is None, reason)
+          now = clock()
+          fresh = all(sm.alive[s] and sm.valid[s] and 0 <= now - sm.logMonoTime[s] / 1e9 <= MAX_AGE[s] for s in needed_services)
+          if not fresh:
+            last_reason = "Stale/invalid streams: " + ", ".join(s for s in needed_services if
+              not (sm.alive[s] and sm.valid[s] and 0 <= now - sm.logMonoTime[s] / 1e9 <= MAX_AGE[s]))
+            require(window is None, last_reason)
+            continue
+          require(len(sm["pandaStates"]) == 1, "Exactly one fresh Panda is required.")
+          ps = sm["pandaStates"][0]
+          check_panda(ps)
+          if mock_upgrade:
+            require(sm["deviceState"].started, "Device is not in its normal started state.")
+            require(not sm["selfdriveState"].enabled, "Selfdrive must remain disabled during migration.")
+          else:
+            check_vehicle(sm["carState"], sm["selfdriveState"], sm["deviceState"])
+          reason = park.reason(now)
+          if reason is not None and window is None:
+            last_reason = reason
+            continue
+          require(reason is None, reason)
+          if window is None:
+            window, started = BusWindow(ps), now
+          elif sm.updated["pandaStates"]:
+            window.check(ps)
+            updates += 1
+            if now - started >= 3 and updates >= 4:
+              if mock_upgrade:
+                print(json.dumps({"phase":"MOCK_UPGRADE_RAW_CAN_PASS", **park.snapshot(now)}), flush=True)
+              report(ps, "AWAKE_READ_ONLY_HEALTH_PASS")
+              return
+>       raise RuntimeError("Read-only check did not complete: " + last_reason)
+E       RuntimeError: Read-only check did not complete: Missing physical CAN1 0x248; inactive relay must join CAN0/CAN2, camera is CAN1
+
+activation.py:218: RuntimeError
+----------------------------- Captured stdout call -----------------------------
+MOCK_UPGRADE: verifying fresh HG CAN directly; no fingerprint is forced and beta remains unselected.
+CHECKING_AWAKE_READ_ONLY: keep P + brake for the 3-second health window.
+{"phase": "MOCK_UPGRADE_RAW_CAN_BLOCKED", "expected_layout": "inactive relay: CAR0 joined to MDPS2; camera1 isolated", "reason": "Missing physical CAN1 0x248; inactive relay must join CAN0/CAN2, camera is CAN1", "observed": {"0": {"0x050": {"count": 161, "dlc": [4], "age_ms": 0.0, "last": "00030003"}, "0x250": {"count": 161, "dlc": [4], "age_ms": 0.0, "last": "00040105"}, "0x2B0": {"count": 161, "dlc": [5], "age_ms": 0.0, "last": "0000000761"}, "0x329": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000002000000"}, "0x430": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000000400000"}, "0x4B0": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000000000000"}, "0x59B": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000000000000"}, "0x690": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000000000000"}}, "1": {}, "2": {"0x050": {"count": 161, "dlc": [4], "age_ms": 0.0, "last": "00030003"}, "0x250": {"count": 161, "dlc": [4], "age_ms": 0.0, "last": "00040105"}, "0x2B0": {"count": 161, "dlc": [5], "age_ms": 0.0, "last": "0000000761"}, "0x329": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000002000000"}, "0x430": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000000400000"}, "0x4B0": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000000000000"}, "0x59B": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000000000000"}, "0x690": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000000000000"}}}, "integrity_errors": [], "can_tx_by_guard": 0}
+{"phase": "ENABLE_BLOCKED", "faults": [], "faultStatus": "none", "powerSave": false, "safety": "elm327", "safetyParam": 1, "uptime": 517, "safetyTxBlocked": 0, "CAN0": {"rx": 220400, "tx": 493, "rx_errors": 0, "tx_errors": 0, "total_errors": 4466542, "last_error": "formError", "bus_off": false}, "CAN1": {"rx": 220400, "tx": 493, "rx_errors": 0, "tx_errors": 0, "total_errors": 4466542, "last_error": "formError", "bus_off": false}, "CAN2": {"rx": 220400, "tx": 493, "rx_errors": 0, "tx_errors": 0, "total_errors": 4466542, "last_error": "formError", "bus_off": false}}
+_______ test_missing_physical_evidence_reports_the_specific_port[1-1288] _______
+
+schema_root = PosixPath('/tmp/pytest-of-agent/pytest-6/test_missing_physical_evidence7/openpilot')
+capsys = <_pytest.capture.CaptureFixture object at 0x7f4f538bda00>, bus = 1
+address = 1288
+
+    @pytest.mark.parametrize('bus,address',[(0,0x250),(2,0x250),(0,0x4B0),(2,0x4B0),
+                                          (0,0x2B0),(2,0x2B0),(1,0x248),(1,0x508)])
+    def test_missing_physical_evidence_reports_the_specific_port(schema_root,capsys,bus,address):
+      live=UnidentifiedLive(frame_change=lambda _,frames:[f for f in frames if (f.src,f.address)!=(bus,address)])
+>     with pytest.raises(RuntimeError,match=f'Missing physical CAN{bus} 0x{address:03X}'):
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E     AssertionError: Regex pattern did not match.
+E       Expected regex: 'Missing physical CAN1 0x508'
+E       Actual message: 'Read-only check did not complete: Missing physical CAN1 0x248; inactive relay must join CAN0/CAN2, camera is CAN1'
+
+tests/test_migration_guard.py:78: AssertionError
+----------------------------- Captured stdout call -----------------------------
+MOCK_UPGRADE: verifying fresh HG CAN directly; no fingerprint is forced and beta remains unselected.
+CHECKING_AWAKE_READ_ONLY: keep P + brake for the 3-second health window.
+{"phase": "MOCK_UPGRADE_RAW_CAN_BLOCKED", "expected_layout": "inactive relay: CAR0 joined to MDPS2; camera1 isolated", "reason": "Missing physical CAN1 0x248; inactive relay must join CAN0/CAN2, camera is CAN1", "observed": {"0": {"0x050": {"count": 161, "dlc": [4], "age_ms": 0.0, "last": "00030003"}, "0x250": {"count": 161, "dlc": [4], "age_ms": 0.0, "last": "00040105"}, "0x2B0": {"count": 161, "dlc": [5], "age_ms": 0.0, "last": "0000000761"}, "0x329": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000002000000"}, "0x430": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000000400000"}, "0x4B0": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000000000000"}, "0x59B": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000000000000"}, "0x690": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000000000000"}}, "1": {}, "2": {"0x050": {"count": 161, "dlc": [4], "age_ms": 0.0, "last": "00030003"}, "0x250": {"count": 161, "dlc": [4], "age_ms": 0.0, "last": "00040105"}, "0x2B0": {"count": 161, "dlc": [5], "age_ms": 0.0, "last": "0000000761"}, "0x329": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000002000000"}, "0x430": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000000400000"}, "0x4B0": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000000000000"}, "0x59B": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000000000000"}, "0x690": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000000000000"}}}, "integrity_errors": [], "can_tx_by_guard": 0}
+{"phase": "ENABLE_BLOCKED", "faults": [], "faultStatus": "none", "powerSave": false, "safety": "elm327", "safetyParam": 1, "uptime": 517, "safetyTxBlocked": 0, "CAN0": {"rx": 220400, "tx": 493, "rx_errors": 0, "tx_errors": 0, "total_errors": 4466542, "last_error": "formError", "bus_off": false}, "CAN1": {"rx": 220400, "tx": 493, "rx_errors": 0, "tx_errors": 0, "total_errors": 4466542, "last_error": "formError", "bus_off": false}, "CAN2": {"rx": 220400, "tx": 493, "rx_errors": 0, "tx_errors": 0, "total_errors": 4466542, "last_error": "formError", "bus_off": false}}
+______ test_transient_motion_followed_by_zero_in_same_batch_is_not_hidden ______
+
+schema_root = PosixPath('/tmp/pytest-of-agent/pytest-6/test_transient_motion_followed0/openpilot')
+
+    def test_transient_motion_followed_by_zero_in_same_batch_is_not_hidden(schema_root):
+      def change(live,frames):
+        if live.n==20:
+          frames.insert(0,NS(address=0x4B0,src=0,dat=b'\x01'+bytes(7)))
+        return frames
+>     with pytest.raises(RuntimeError,match='wheel speed is not zero'):
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E     AssertionError: Regex pattern did not match.
+E       Expected regex: 'wheel speed is not zero'
+E       Actual message: 'Read-only check did not complete: Missing physical CAN1 0x248; inactive relay must join CAN0/CAN2, camera is CAN1'
+
+tests/test_migration_guard.py:114: AssertionError
+----------------------------- Captured stdout call -----------------------------
+MOCK_UPGRADE: verifying fresh HG CAN directly; no fingerprint is forced and beta remains unselected.
+CHECKING_AWAKE_READ_ONLY: keep P + brake for the 3-second health window.
+{"phase": "MOCK_UPGRADE_RAW_CAN_BLOCKED", "expected_layout": "inactive relay: CAR0 joined to MDPS2; camera1 isolated", "reason": "Missing physical CAN1 0x248; inactive relay must join CAN0/CAN2, camera is CAN1", "observed": {"0": {"0x050": {"count": 161, "dlc": [4], "age_ms": 0.0, "last": "00030003"}, "0x250": {"count": 161, "dlc": [4], "age_ms": 0.0, "last": "00040105"}, "0x2B0": {"count": 161, "dlc": [5], "age_ms": 0.0, "last": "0000000761"}, "0x329": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000002000000"}, "0x430": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000000400000"}, "0x4B0": {"count": 162, "dlc": [8], "age_ms": 0.0, "last": "0000000000000000"}, "0x59B": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000000000000"}, "0x690": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000000000000"}}, "1": {}, "2": {"0x050": {"count": 161, "dlc": [4], "age_ms": 0.0, "last": "00030003"}, "0x250": {"count": 161, "dlc": [4], "age_ms": 0.0, "last": "00040105"}, "0x2B0": {"count": 161, "dlc": [5], "age_ms": 0.0, "last": "0000000761"}, "0x329": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000002000000"}, "0x430": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000000400000"}, "0x4B0": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000000000000"}, "0x59B": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000000000000"}, "0x690": {"count": 161, "dlc": [8], "age_ms": 0.0, "last": "0000000000000000"}}}, "integrity_errors": [], "can_tx_by_guard": 0}
+{"phase": "ENABLE_BLOCKED", "faults": [], "faultStatus": "none", "powerSave": false, "safety": "elm327", "safetyParam": 1, "uptime": 517, "safetyTxBlocked": 0, "CAN0": {"rx": 220400, "tx": 493, "rx_errors": 0, "tx_errors": 0, "total_errors": 4466542, "last_error": "formError", "bus_off": false}, "CAN1": {"rx": 220400, "tx": 493, "rx_errors": 0, "tx_errors": 0, "total_errors": 4466542, "last_error": "formError", "bus_off": false}, "CAN2": {"rx": 220400, "tx": 493, "rx_errors": 0, "tx_errors": 0, "total_errors": 4466542, "last_error": "formError", "bus_off": false}}
+______ test_independent_rolling_bits_do_not_require_identical_raw_packets ______
+
+    def test_independent_rolling_bits_do_not_require_identical_raw_packets():
+      gate=MigrationGate()
+      for f in physical_closed_relay_frames(1):
+        if f.src==2 and f.address in (0x59B,0x4B0):
+          d=bytearray(f.dat);d[-1]^=0x40;f.dat=bytes(d)
+        gate.update(f.address,f.dat,f.src,100.)
+>     assert gate.reason(100.01) is None
+E     AssertionError: assert 'Missing physical CAN1 0x248; inactive relay must join CAN0/CAN2, camera is CAN1' is None
+E      +  where 'Missing physical CAN1 0x248; inactive relay must join CAN0/CAN2, camera is CAN1' = reason(100.01)
+E      +    where reason = <migration_guard.MigrationGate object at 0x7f4f5383d3d0>.reason
+
+tests/test_migration_guard.py:148: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_migration_guard.py::test_mock_can_upgrade_only_with_live_raw_proof_and_no_parameter_changes
+FAILED tests/test_migration_guard.py::test_missing_physical_evidence_reports_the_specific_port[1-1288]
+FAILED tests/test_migration_guard.py::test_transient_motion_followed_by_zero_in_same_batch_is_not_hidden
+FAILED tests/test_migration_guard.py::test_independent_rolling_bits_do_not_require_identical_raw_packets
+4 failed, 543 passed in 76.86s (0:01:16)
+Temporary fault occurred: 0x1
+Temporary fault occurred: 0x1
+Temporary fault occurred: 0x1
+Temporary fault occurred: 0x1

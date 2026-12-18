@@ -1,0 +1,10 @@
+{
+  "provenance": "User-pasted trace_idle.py output from installed v0.3.3; no raw full trace file was attached in this turn.",
+  "device_log_path": "/data/azera-hg-beta-state/logs/HG_PANDA_TRACE_20261124T215130_816877Z.jsonl",
+  "native_reports": [
+    {"number": 5, "total_at_flush": 5, "reason_bits": 2, "native_time_us": 34007901, "interval_us": 7875, "data": "00c402c6", "torque_counts": 0, "request_active": false, "counter": 11, "previous_accepted_counter": 10, "state_bits": 24, "bad_rx_mask": 0, "driver_counts": 2, "host_log_mono_time_ns": 75081610438},
+    {"number": 6, "total_at_flush": 6, "reason_bits": 2, "native_time_us": 50459082, "interval_us": 7750, "data": "00040206", "torque_counts": 0, "request_active": false, "counter": 8, "previous_accepted_counter": 7, "state_bits": 24, "bad_rx_mask": 0, "driver_counts": 1, "host_log_mono_time_ns": 91379499078}
+  ],
+  "summary": {"result": "NATIVE_CAPTURED", "seconds": 60.0, "native_reports": 2, "observed_sendcan_frames": 6009, "accepted_echoes": 6007, "rejected_echoes": 2, "safety_tx_blocked_delta": 2, "observed_controls_allowed": false, "can_tx_by_reader": 0},
+  "scope": "Both observed stationary rejections were caused by the native <8000 us branch with correct TX sequence and bad_rx_mask=0. This does not directly measure the reason of earlier moving-route rejections or validate physical steering response. Prior native intervals/credit are not present. The bounded-credit regression explicitly primes longer intervals and is labeled as a counterfactual timing test."
+}

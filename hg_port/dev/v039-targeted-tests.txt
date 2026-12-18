@@ -1,0 +1,61 @@
+...F.................................................................... [ 56%]
+........................................................                 [100%]
+=================================== FAILURES ===================================
+________ test_newly_installed_guarded_dependency_keeps_original_backup _________
+
+installed_previous = (PosixPath('/tmp/pytest-of-agent/pytest-1/test_newly_installed_guarded_d0/openpilot'), PosixPath('/tmp/pytest-of-agent....3.9', 'installer_revision': 13, 'build_id': 'HG-LATERAL-BETA-0.3.9', 'phase': 'experimental-lateral-controller', ...})
+tmp_path = PosixPath('/tmp/pytest-of-agent/pytest-1/test_newly_installed_guarded_d0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f2c95ecbcb0>
+
+    def test_newly_installed_guarded_dependency_keeps_original_backup(installed_previous, tmp_path, monkeypatch):
+      root, state_dir, old, new = installed_previous
+      path = "opendbc_repo/opendbc/car/hyundai_hg/parser.py"
+      assert path in old['dependency_guards'] and path in new['dependency_guards']
+      original = (root/path).read_bytes()
+      import hashlib
+      replacement = original + b"\n# test-only dependency promotion\n"
+      package = tmp_path/'promotion-package'
+      shutil.copytree(PACKAGE/'payload', package/'payload')
+      shutil.copyfile(PACKAGE/'previous_manifest.json', package/'previous_manifest.json')
+      monkeypatch.setattr(core, 'PACKAGE', package)
+      payload = package/"payload"/path
+      new = json.loads(json.dumps(new))
+      new["files"].append({"path":path,"before_sha256":new["dependency_guards"].pop(path),"after_sha256":hashlib.sha256(replacement).hexdigest()})
+      payload.parent.mkdir(parents=True,exist_ok=True)
+      payload.write_bytes(replacement)
+>     upgrade.apply(root,state_dir,new,lambda:None)
+
+tests/test_upgrade.py:126: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+upgrade.py:66: in apply
+    require_readonly_selection(state_dir)
+upgrade.py:60: in require_readonly_selection
+    if selection != {"build_id": core.manifest()['build_id'], "enabled": False}:
+                                 ^^^^^^^^^^^^^^^
+installer_core.py:67: in manifest
+    data = json.loads((PACKAGE / "manifest.json").read_text())
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/pathlib.py:1027: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/tmp/pytest-of-agent/pytest-1/test_newly_installed_guarded_d0/promotion-package/manifest.json')
+mode = 'r', buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '/tmp/pytest-of-agent/pytest-1/test_newly_installed_guarded_d0/promotion-package/manifest.json'
+
+/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/pathlib.py:1013: FileNotFoundError
+=========================== short test summary info ============================
+FAILED tests/test_upgrade.py::test_newly_installed_guarded_dependency_keeps_original_backup
+1 failed, 127 passed in 7.93s

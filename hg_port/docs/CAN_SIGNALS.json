@@ -1,0 +1,782 @@
+[
+  {
+    "id": 80,
+    "hex": "0x050",
+    "name": "AZERA_SWITCHES_050",
+    "dlc": 4,
+    "signals": [
+      {
+        "signal": "RightStalk",
+        "start_bit": 20,
+        "bits": 1,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "LeftStalk",
+        "start_bit": 21,
+        "bits": 1,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "LkasButton",
+        "start_bit": 28,
+        "bits": 1,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      }
+    ]
+  },
+  {
+    "id": 356,
+    "hex": "0x164",
+    "name": "HG_ESC_VSM_RAW_164",
+    "dlc": 8,
+    "signals": [
+      {
+        "signal": "RawData",
+        "start_bit": 0,
+        "bits": 64,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      }
+    ]
+  },
+  {
+    "id": 357,
+    "hex": "0x165",
+    "name": "AZERA_MDPS_TORQUE_165",
+    "dlc": 8,
+    "signals": [
+      {
+        "signal": "DriverTorqueInverted",
+        "start_bit": 0,
+        "bits": 12,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 0.01,
+        "offset": -20.48,
+        "unit": "Nm"
+      },
+      {
+        "signal": "MotorOutputRaw",
+        "start_bit": 12,
+        "bits": 12,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": -2048.0,
+        "unit": "count"
+      },
+      {
+        "signal": "Counter",
+        "start_bit": 48,
+        "bits": 4,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "Checksum",
+        "start_bit": 56,
+        "bits": 8,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      }
+    ]
+  },
+  {
+    "id": 544,
+    "hex": "0x220",
+    "name": "AZERA_ESC_DYNAMICS_220",
+    "dlc": 8,
+    "signals": [
+      {
+        "signal": "LateralAccel",
+        "start_bit": 0,
+        "bits": 11,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 0.01,
+        "offset": -10.23,
+        "unit": "m/s^2"
+      },
+      {
+        "signal": "LongitudinalAccel",
+        "start_bit": 16,
+        "bits": 11,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 0.01,
+        "offset": -10.23,
+        "unit": "m/s^2"
+      },
+      {
+        "signal": "BrakePressureRaw",
+        "start_bit": 32,
+        "bits": 12,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": "count"
+      },
+      {
+        "signal": "YawRate",
+        "start_bit": 48,
+        "bits": 13,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 0.01,
+        "offset": -40.95,
+        "unit": "deg/s"
+      }
+    ]
+  },
+  {
+    "id": 584,
+    "hex": "0x248",
+    "name": "AZERA_LKAS_REQUEST_248",
+    "dlc": 4,
+    "signals": [
+      {
+        "signal": "TorqueRequest",
+        "start_bit": 0,
+        "bits": 11,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": -1024.0,
+        "unit": "count"
+      },
+      {
+        "signal": "RequestActive",
+        "start_bit": 12,
+        "bits": 1,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "Counter",
+        "start_bit": 14,
+        "bits": 4,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "Checksum",
+        "start_bit": 24,
+        "bits": 8,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      }
+    ]
+  },
+  {
+    "id": 592,
+    "hex": "0x250",
+    "name": "AZERA_MDPS_STATUS_250",
+    "dlc": 4,
+    "signals": [
+      {
+        "signal": "DriverTorque",
+        "start_bit": 0,
+        "bits": 11,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": -1024.0,
+        "unit": "count"
+      },
+      {
+        "signal": "MdpsDefCandidate",
+        "start_bit": 11,
+        "bits": 1,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "ToiUnavailCandidate",
+        "start_bit": 12,
+        "bits": 1,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "ToiActive",
+        "start_bit": 13,
+        "bits": 1,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "ToiFault",
+        "start_bit": 14,
+        "bits": 1,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "FailStat",
+        "start_bit": 15,
+        "bits": 1,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "Counter",
+        "start_bit": 16,
+        "bits": 4,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "Checksum",
+        "start_bit": 24,
+        "bits": 8,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      }
+    ]
+  },
+  {
+    "id": 608,
+    "hex": "0x260",
+    "name": "AZERA_ENGINE_260",
+    "dlc": 8,
+    "signals": [
+      {
+        "signal": "GasPressedRaw",
+        "start_bit": 62,
+        "bits": 2,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      }
+    ]
+  },
+  {
+    "id": 688,
+    "hex": "0x2B0",
+    "name": "AZERA_STEER_ANGLE_2B0",
+    "dlc": 5,
+    "signals": [
+      {
+        "signal": "SteeringAngle",
+        "start_bit": 0,
+        "bits": 16,
+        "byte_order": "little",
+        "signed": true,
+        "factor": 0.1,
+        "offset": 0.0,
+        "unit": "deg"
+      },
+      {
+        "signal": "SteeringRate",
+        "start_bit": 16,
+        "bits": 8,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 4.0,
+        "offset": 0.0,
+        "unit": "deg/s"
+      },
+      {
+        "signal": "SensorStatus",
+        "start_bit": 24,
+        "bits": 8,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "Counter",
+        "start_bit": 32,
+        "bits": 4,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "Checksum",
+        "start_bit": 36,
+        "bits": 4,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      }
+    ]
+  },
+  {
+    "id": 790,
+    "hex": "0x316",
+    "name": "HG_EMS11_316",
+    "dlc": 8,
+    "signals": [
+      {
+        "signal": "IgnitionOn",
+        "start_bit": 0,
+        "bits": 1,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "EngineSpeedInvalid",
+        "start_bit": 1,
+        "bits": 1,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "EngineRPM",
+        "start_bit": 16,
+        "bits": 16,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 0.25,
+        "offset": 0.0,
+        "unit": "rpm"
+      },
+      {
+        "signal": "VehicleSpeed",
+        "start_bit": 48,
+        "bits": 8,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": "km/h"
+      }
+    ]
+  },
+  {
+    "id": 809,
+    "hex": "0x329",
+    "name": "AZERA_ENGINE_329",
+    "dlc": 8,
+    "signals": [
+      {
+        "signal": "BrakeSwitch",
+        "start_bit": 32,
+        "bits": 2,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "AcceleratorPedal",
+        "start_bit": 48,
+        "bits": 8,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 0.390625,
+        "offset": 0.0,
+        "unit": "%"
+      }
+    ]
+  },
+  {
+    "id": 928,
+    "hex": "0x3A0",
+    "name": "HG_CLUSTER_COMMA_3A0",
+    "dlc": 8,
+    "signals": [
+      {
+        "signal": "DisplayState",
+        "start_bit": 0,
+        "bits": 8,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "ZeroBytes",
+        "start_bit": 8,
+        "bits": 56,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      }
+    ]
+  },
+  {
+    "id": 1056,
+    "hex": "0x420",
+    "name": "AZERA_CRUISE_DISPLAY_420",
+    "dlc": 8,
+    "signals": [
+      {
+        "signal": "CruiseDisplayStateRaw",
+        "start_bit": 0,
+        "bits": 8,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "CruiseDisplayCounter",
+        "start_bit": 12,
+        "bits": 4,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      }
+    ]
+  },
+  {
+    "id": 1072,
+    "hex": "0x430",
+    "name": "AZERA_BRAKE_STATUS_430",
+    "dlc": 8,
+    "signals": [
+      {
+        "signal": "BrakePressedCandidate",
+        "start_bit": 46,
+        "bits": 1,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      }
+    ]
+  },
+  {
+    "id": 1200,
+    "hex": "0x4B0",
+    "name": "AZERA_WHEEL_SPEEDS_4B0",
+    "dlc": 8,
+    "signals": [
+      {
+        "signal": "WheelSpeedFL",
+        "start_bit": 0,
+        "bits": 14,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 0.03125,
+        "offset": 0.0,
+        "unit": "km/h"
+      },
+      {
+        "signal": "WheelSpeedFR",
+        "start_bit": 16,
+        "bits": 14,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 0.03125,
+        "offset": 0.0,
+        "unit": "km/h"
+      },
+      {
+        "signal": "WheelSpeedRL",
+        "start_bit": 32,
+        "bits": 14,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 0.03125,
+        "offset": 0.0,
+        "unit": "km/h"
+      },
+      {
+        "signal": "WheelSpeedRR",
+        "start_bit": 48,
+        "bits": 14,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 0.03125,
+        "offset": 0.0,
+        "unit": "km/h"
+      }
+    ]
+  },
+  {
+    "id": 1264,
+    "hex": "0x4F0",
+    "name": "HG_CLU1_4F0",
+    "dlc": 8,
+    "signals": [
+      {
+        "signal": "SpeedUnitMph",
+        "start_bit": 6,
+        "bits": 1,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "DisplaySpeed",
+        "start_bit": 8,
+        "bits": 9,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 0.5,
+        "offset": 0.0,
+        "unit": "display_units"
+      },
+      {
+        "signal": "Counter",
+        "start_bit": 17,
+        "bits": 7,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      }
+    ]
+  },
+  {
+    "id": 1288,
+    "hex": "0x508",
+    "name": "AZERA_LKAS_CLUSTER_508",
+    "dlc": 5,
+    "signals": [
+      {
+        "signal": "SysState",
+        "start_bit": 2,
+        "bits": 4,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "SysWarning",
+        "start_bit": 6,
+        "bits": 4,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "LeftDepartureWarning",
+        "start_bit": 10,
+        "bits": 2,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "RightDepartureWarning",
+        "start_bit": 12,
+        "bits": 2,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "ClusterCounter",
+        "start_bit": 14,
+        "bits": 2,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      }
+    ]
+  },
+  {
+    "id": 1342,
+    "hex": "0x53E",
+    "name": "AZERA_CAMERA_53E",
+    "dlc": 6,
+    "signals": [
+      {
+        "signal": "RawStatus",
+        "start_bit": 0,
+        "bits": 48,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      }
+    ]
+  },
+  {
+    "id": 1435,
+    "hex": "0x59B",
+    "name": "AZERA_GEAR_59B",
+    "dlc": 8,
+    "signals": [
+      {
+        "signal": "GearRaw",
+        "start_bit": 8,
+        "bits": 8,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "GearCounterRaw",
+        "start_bit": 62,
+        "bits": 2,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      }
+    ]
+  },
+  {
+    "id": 1508,
+    "hex": "0x5E4",
+    "name": "AZERA_MDPS_LAMP_5E4",
+    "dlc": 3,
+    "signals": [
+      {
+        "signal": "RawStatus",
+        "start_bit": 0,
+        "bits": 24,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      }
+    ]
+  },
+  {
+    "id": 1680,
+    "hex": "0x690",
+    "name": "AZERA_BODY_690",
+    "dlc": 8,
+    "signals": [
+      {
+        "signal": "DriverDoorOpen",
+        "start_bit": 6,
+        "bits": 1,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "SeatbeltUnlatched",
+        "start_bit": 16,
+        "bits": 1,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "TurnLampRaw",
+        "start_bit": 24,
+        "bits": 2,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "HazardSwitch",
+        "start_bit": 49,
+        "bits": 1,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      },
+      {
+        "signal": "TurnCounter",
+        "start_bit": 50,
+        "bits": 4,
+        "byte_order": "little",
+        "signed": false,
+        "factor": 1.0,
+        "offset": 0.0,
+        "unit": ""
+      }
+    ]
+  }
+]

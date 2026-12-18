@@ -1,0 +1,15 @@
+scons: Entering directory `/workspace/scratch/b964b49328ef/hg-beta-0311/panda'
+scons: Reading SConscript files ...
+fatal: not a git repository (or any parent up to mount point /)
+Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).
+fatal: not a git repository (or any parent up to mount point /)
+Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).
+scons: done reading SConscript files.
+scons: Building targets ...
+arm-none-eabi-gcc -o board/board/obj/pandamain.o -c -mcpu=cortex-m4 -mhard-float -DSTM32F4 -DSTM32F413xx -Iboard/stm32f4/inc -mfpu=fpv4-sp-d16 -DALLOW_DEBUG -Wall -Wextra -Wstrict-prototypes -Werror -mlittle-endian -mthumb -nostdlib -fno-builtin -std=gnu11 -fmax-errors=1 -Tboard/stm32f4/stm32f4_flash.ld -fsingle-precision-constant -Os -g -I. -Iboard/stm32f4/inc -Iboard/stm32h7/inc -I/workspace/scratch/b964b49328ef/hg-beta-0311/opendbc_repo board/main.c
+arm-none-eabi-gcc -o board/obj/panda/main.elf -Wl,--section-start,.isr_vector=0x8004000 -mcpu=cortex-m4 -mhard-float -DSTM32F4 -DSTM32F413xx -Iboard/stm32f4/inc -mfpu=fpv4-sp-d16 -DALLOW_DEBUG -Wall -Wextra -Wstrict-prototypes -Werror -mlittle-endian -mthumb -nostdlib -fno-builtin -std=gnu11 -fmax-errors=1 -Tboard/stm32f4/stm32f4_flash.ld -fsingle-precision-constant -Os -g board/stm32f4/board/obj/pandastartup_stm32f413xx.o board/board/obj/pandamain.o
+arm-none-eabi-objcopy -O binary board/obj/panda/main.elf board/obj/panda/main.bin
+SETLEN=1 crypto/sign.py board/obj/panda/main.bin board/obj/panda.bin.signed certs/debug
+signing 72484 bytes
+hash: 68d9ac9d80c79a8a39723036bc0042aeae8a4923
+scons: done building targets.

@@ -1,0 +1,1273 @@
+--- v0.3.4/README_AR.md
++++ v0.3.5/README_AR.md
+@@ -1,97 +1,89 @@
+-# Azera HG Lateral Beta v0.3.4 — تصحيح تذبذب توقيت Panda
++# Azera HG Lateral Beta v0.3.5
+ 
+-ترقية من v0.3.3 للمتحكم الحالي. القياس الأصلي من جهازك أكد رفض طلبين صفريين بفاصل 7875 و7750 ميكروثانية، لأن سياسة الباتش كانت تشترط 8000 ميكروثانية بين كل طلب مقبول والتالي. العداد كان صحيحًا وفحوص الاستقبال سليمة. الحالتان كانتا أثناء الوقوف وعدم التفعيل؛ أثناء التفعيل هذا الفرع يفك التسليح أيضًا.
++ترقية من v0.3.4 تجمع طلبك برفع رصيد التذبذب إلى 5000 µs وخفض حد السرعة إلى 30 كم/س، مع ضبط قبول الدفعات في نقل Panda. المتحكم الفعلي وطلب 0x248 موجودان. هذه نسخة تطوير؛ لم تُختبر هذه النسخة على السيارة هنا.
+ 
+-هذه الحزمة تعالج الهامش الزمني الذي أثبته القياس. تبقى بحاجة إلى التحقق على جهازك؛ لم تُجرَ تجربة حركية لهذه النسخة هنا، ولا تثبت القراءة الأخيرة السبب الدقيق لكل فصل في الرحلات السابقة.
++اللوق الأخير أثبت ثلاثة رفضات بفواصل 6875 و7023 و6220 µs، كلها بطلب عزم صفر والتوجيه غير مفعّل ورصيد 500 µs كامل. لذلك v0.3.4 لم تعالج المشكلة. الفرق 3780 µs محسوب من الدورة الاسمية 10000 µs؛ الفرق عن ميزانية Panda البالغة 8000 µs هو 1780 µs في أقصر حالة. هذه الأرقام ليست قياسًا مباشرًا لمدة تأخر النقل لكل إطار.
+ 
+-## ما تغير
++## الإعدادات
+ 
+-يبقى البرنامج ينتج طلباته بمعدل اسمي 100 Hz. أضيف إلى Panda رصيد زمني أقصاه **500 ميكروثانية (0.5 ms)**:
++| الإعداد | v0.3.4 | v0.3.5 |
++|---|---:|---:|
++| التفعيل الأدنى | 55 كم/س | 30 كم/س |
++| الاستمرار الأدنى | 51 كم/س | 30 كم/س |
++| أعلى سرعة تطوير | 90 كم/س | 90 كم/س |
++| طلب العزم الأقصى | ±384 count | ±384 count |
++| الرفع / النزول لكل إطار | 4 / 6 | 4 / 6 |
++| معدل البرنامج الاسمي | 100 Hz | 100 Hz |
++| رصيد التذبذب الأقصى | 500 µs | 5000 µs |
++| حد فحص التوقيت الفردي داخل سياسة السلامة | 7500 µs | 3000 µs مع رصيد كافٍ |
++| ضبط قبول دفعات النقل | غير موجود | انتظار حتى 8000 µs من آخر قبول |
+ 
+-- يبدأ الرصيد بصفر. يُكتسب عندما يكون الفاصل المقبول أطول من 8 ms.
+-- الطلب الذي يأتي مبكرًا يصرف من الرصيد. الفاصل 7.875 ms يحتاج 125 µs، والفاصل 7.750 ms يحتاج 250 µs.
+-- يظل أي فاصل أقل من 7.5 ms مرفوضًا، حتى مع رصيد كامل.
+-- الإرسال المستمر بفواصل قصيرة يستنفد الرصيد ويُرفض. السقف المتوسط الذي كان يفرضه حد 8 ms، وهو 125 طلبًا في الثانية على المدى الطويل، يبقى قائمًا؛ هذا ليس معدل الإرسال المستهدف الذي يبقى 100 Hz.
+-- بعد انقطاع أطول من 100 ms يُلغى التفعيل ويُصفّر الرصيد عند قبول إطار الإيقاف الصفري. تغيير وضع السلامة يصفر الرصيد أيضًا.
+-- الطلب المرفوض لا يحدّث وقت أو عداد آخر طلب مقبول ولا يغيّر الرصيد المحفوظ. لا إعادة محاولة تلقائية لطلب عزم مرفوض.
++رصيد 5000 ليس إذنًا بالإرسال المستمر كل 3 أو 5 ms. يبدأ الرصيد بصفر ويُكتسب من الفواصل الأطول من 8 ms؛ بعد صرفه تُرفض الفواصل المبكرة. لأي N فواصل مقبولة، مجموعها لا يقل عن N×8000−5000 µs. حد السياسة الفردي انخفض إلى 3 ms حسب هذه المعادلة، ولهذا أضيف ضبط مستقل للنقل يستهدف ألا تدخل الدفعة التالية قبل 8 ms.
+ 
+-| الإعداد | v0.3.3 | v0.3.4 |
+-|---|---|---|
+-| سقف طلب العزم | ±384 count | ±384 count |
+-| الرفع / التنزيل | 4 / 6 لكل إطار | 4 / 6 لكل إطار |
+-| معدل البرنامج الاسمي | 100 Hz | 100 Hz |
+-| توقيت الفحص داخل Panda | حد منفصل 8 ms لكل إطار | حد 7.5 ms مع رصيد محدود 0.5 ms وميزانية 8 ms لكل إطار |
+-| الفرامل وتدخل السائق والأخطاء | إلغاء فعّال | إلغاء فعّال |
+-| بدء / استمرار / أعلى سرعة تطوير | 55 / 51 / 90 كم/س | 55 / 51 / 90 كم/س |
++في USB تبقى آلية NAK المعتادة فعالة حتى يحين الوقت، وفي SPI يبقى ready غير مفعّل. يتم فحص الموعد بين تأخيرات إضاءة LED القصيرة في الحلقة الرئيسية. لا تُخزّن الإضافة أمر عزم، ولا تغيّر البايتات أو العداد أو التشيكسوم. تستمر مقاطعات استقبال CAN والفرامل وتدخل السائق. تُفحص الرسالة بالسياسة المعتادة عند وصولها، وليست مقبولة مسبقًا.
+ 
+-فحوص العداد والتشيكسوم والعزم وحدود تغيره والبيانات المفقودة وأخطاء MDPS تبقى فعالة. البت 13 يبقى مصححًا، وتصحيح Pause with accelerator يبقى موجودًا. الحزمة تحتوي متحكم التوجيه الفعلي؛ أداة trace_idle فقط هي قارئ لا يرسل CAN.
++مهلة USB الموجودة أصلًا، 5 ms، باقية. قد تنتهي المهلة إذا كان النقل أو تشغيل الحلقة بطيئًا جدًا؛ عندها لا نعتبر المشكلة محلولة. القارئ يسجل ذلك ويتوقف. الدفعة التي تحتوي عدة إطارات لا تتجاوز فحص التوقيت لكل إطار؛ الضبط مصمم لمسار HG الذي يولد طلبًا واحدًا في الدفعة.
+ 
+-تغيّرت ثلاثة ملفات تشغيل عن v0.3.3: تعريف النسخة، سياسة HG، وصورة F4. يتضمن المصدر أيضًا تحديث سطر التشخيص إلى V2 لإظهار الرصيد عند أي رفض لاحق. لا يغيّر المثبت bootstub.
++## معنى حد 30 كم/س
+ 
+-## التثبيت من v0.3.3
++عُدّل الحد في CarParams، وفي متحكم Python، وفي شرط سرعة العجلات داخل Panda إلى 960 وحدة خام = 30×32. حُدّث حد أحداث السرعة ومنع التحكم في controlsd ليكون متسقًا عند الحد. دون 30 يُلغى التفعيل، والعودة فوقه تتطلب ضغطة LKAS جديدة. لا تعديل للفرامل أو تدخل السائق أو الأعطال أو معايرة الجهاز أو مراقبة السائق.
+ 
+-من PowerShell، بعد تنزيل الملف إلى Downloads:
++هذا يتيح إرسال طلب تحت 51، **ولا يغيّر قيد MDPS الداخلي ولا يثبت استجابته**. بقاء النظام مفعّلًا أو ظهور applied_counts ليس قياسًا لعزم الموتور. التعرف على استجابة MDPS دون 51 يحتاج قراءة فعلية متزامنة؛ تجربة السرعة الجديدة تكون في مكان مغلق مناسب، لا على طريق عام. لم تُشتق معايرة PID جديدة للسرعات الأقل، وتبقى قيمه التطويرية السابقة.
++
++## التثبيت من v0.3.4
++
++نزّل Azera_HG_Lateral_Beta_v0.3.5.zip إلى Downloads على Windows، ثم من PowerShell:
+ 
+ ```powershell
+-scp "$env:USERPROFILE\Downloads\Azera_HG_Lateral_Beta_v0.3.4.zip" comma@COMMA_IP:/data/
++scp "$env:USERPROFILE\Downloads\Azera_HG_Lateral_Beta_v0.3.5.zip" comma@COMMA_IP:/data/
+ ssh comma@COMMA_IP
+ ```
+ 
+-أبق السيارة ثابتة على P والفرامل مضغوطة، والكهرباء ON، وOffroad Mode وJoystickDebugMode مطفأين. أعد الاتصال بـSSH بعد كل ريبوت. صورة F4 جديدة؛ لذلك خطوات الترقية ثلاث مراحل كما في v0.3.3.
++أبق السيارة على P والفرامل مضغوطة، والكهرباء ON، وOffroad Mode وJoystickDebugMode مطفأين. أعد اتصال SSH بعد كل ريبوت. يلزم تحميل صورة F4 الجديدة قبل التفعيل؛ لذلك الترقية ثلاث مراحل.
+ 
+ **1. تجهيز القراءة فقط:**
+ 
+ ```bash
+-python3 -m zipfile -e /data/Azera_HG_Lateral_Beta_v0.3.4.zip /data &&
++python3 -m zipfile -e /data/Azera_HG_Lateral_Beta_v0.3.5.zip /data &&
+ python3 /data/azera-hg-lateral-beta/install.py --prepare-upgrade &&
+ sudo reboot
+ ```
+ 
+-**2. بعد ظهور Dashcam / Read Only، تركيب الترقية وتحميل F4 الجديد:**
++**2. بعد ظهور Dashcam / Read Only:**
+ 
+ ```bash
+ python3 /data/azera-hg-lateral-beta/install.py --upgrade &&
+ sudo reboot
+ ```
+ 
+-**3. بعد الإقلاع في القراءة فقط، اختيار النسخة الجديدة:**
++**3. بعد الإقلاع وتحميل F4 الجديد:**
+ 
+ ```bash
+ python3 /data/azera-hg-lateral-beta/install.py --enable &&
+ sudo reboot
+ ```
+ 
+-المثبت يتحقق من النسخة السابقة والملفات ونسخة الرجوع وتوقيع التطبيق المحمّل، ولا يسمح بالتفعيل قبل تحميل F4 الجديد. إذا ظهر ERROR، احتفظ بالنص؛ `&&` يمنع الانتقال للخطوة التالية. استخدم --upgrade فوق v0.3.3، وليس --apply.
++المثبت يطبع HG_BETA_INSTALLER_REVISION: 8. استعمل --upgrade فوق v0.3.4. إذا ظهر ERROR لا تكمل الخطوات التالية؛ && يمنع الريبووت عند فشل الأمر السابق. لا يُكتب bootstub، ولا يُنشر CAN من المثبت. اختيار النسخة لا يغني عن زر LKAS وشروط التفعيل المعتادة.
+ 
+-## التحقق على جهازك
++## التحقق الأول بعد الترقية
+ 
+-بعد الإقلاع الثالث، والسيارة ثابتة على P والفرامل مضغوطة، لا تضغط LKAS. شغّل:
++قبل تجربة السرعة الجديدة، والسيارة على P والفرامل مضغوطة، دون ضغط LKAS:
+ 
+ ```bash
+ cd /data/openpilot &&
+ python3 /data/azera-hg-lateral-beta/trace_idle.py --seconds 60
+ ```
+ 
+-النتيجة المطلوبة في هذه الدقيقة: `rejected_echoes=0` و`safety_tx_blocked_delta=0` مع استمرار تدفق الطلبات الصفرية، و`observed_controls_allowed=false`. عدم حدوث رفض في دقيقة واحدة لا يثبت غيابه في كل الظروف ولا يثبت ثبات التوجيه أثناء الحركة.
++المطلوب: استمرار تدفق الطلبات والأصداء بمعدل قريب من 100 Hz، مع rejected_echoes=0 وsafety_tx_blocked_delta=0 وtransport_timeouts=0. السطر PACE وlast_comms_pacing يبيّنان تشغيل ضبط النقل، ويجب أن minimum_release_interval_us لا يقل عن 8000. أعداد PACE تراكمية منذ تشغيل البرنامج، وليست عدد الأوامر في نافذة القارئ. لا يكفي أن تكون الأخطاء صفرًا إذا توقف تدفق الأصداء.
+ 
+-أرسل سطر **SUMMARY** وأي أسطر **NATIVE**. إذا حدث رفض جديد، يعرض V2 `interval_us` و`timing_credit_us` مع السبب. `tx_interval_or_budget` يعني أن الفاصل دون 7.5 ms أو أن الرصيد لم يكفِ؛ لا يعني عطل MDPS. بقية الأسباب موضحة في بيانات السجل. القارئ لا يغيّر CAN أو Params، ويتوقف إذا تغيرت حالة الوقوف أو التفعيل أو ظهرت طلبات نشطة.
++أرسل SUMMARY وأي NATIVE أو PACE. القارئ لا يرسل CAN ولا يكتب Params، ويتوقف عند خروج السيارة من حالة الوقوف أو ملاحظة طلب نشط أو مهلة نقل. عدم ظهور رفض خلال دقيقة لا يثبت غيابه في كل الظروف.
+ 
+-## الأدلة والتحقق
+-
+-حالات الرفض الجديدة هي قيم مقاسة من جهازك. ملف `tests/fixtures/native_idle_v033.json` يوضح أنها نُقلت من النص الذي أرسلته؛ ملف JSONL الكامل لم يُرفق في هذه الرسالة.
+-
+-اجتازت النسخة 225 فحصًا محليًا، بما فيها مقارنة القديم والجديد عند الفاصلين المقاسين بعد تمهيد صريح بدورات 10 ms، واستنفاد الرصيد، وحد 7.5 ms، والتفاف المؤقت، واستمرار فحوص الفرامل والسائق والعزم. التمهيد في الفحص محلي ومعلن؛ لا ندّعي معرفة كل الفواصل السابقة التي لم يذكرها النص. بُني F4 وتحقق توقيعه. تفاصيل النطاق في VALIDATION.md.
+-
+-الفصل المرتبط بالفرامل أو بلوغ تدخل السائق 150 count يبقى مقصودًا. تنبيه Calibration Invalid الذي ظهر لاحقًا في الرحلة السابقة مستقل عن تصحيح التوقيت، ويحتاج تثبيت الجهاز بزاوية مناسبة.
+-
+-## الحالة والرجوع
++## الرجوع
+ 
+ ```bash
+ python3 /data/azera-hg-lateral-beta/install.py --status
+ ```
+ 
+-المثبت يحفظ ملفات v0.3.3 أثناء الترقية ويحافظ على نسخة الرجوع الأصلية. إذا انقطعت معاملة الترقية وكانت الحالة upgrading، استخدم --recover-upgrade من جلسة قراءة فقط والسيارة ثابتة، ثم أعد التشغيل. الاستعادة الكاملة --restore تعيد الأساس الأصلي v0.2.0 وفق حراس المثبت. لا تتجاوز اختلاف الملفات أو الأعطال.
++يحفظ المثبت ملفات v0.3.4 عند الترقية ويحافظ على نسخة الرجوع الأصلية v0.2.0. --recover-upgrade يعالج معاملة ترقية انقطعت وكانت حالتها upgrading؛ --restore للاستعادة الأصلية حسب حراس المثبت. لإيقاف اختيار Beta للجلسة التالية أثناء الوقوف: فعّل Offroad Mode مؤقتًا، ثم نفذ --disable. الاختيار لا يفرض تبديلًا مباشرًا لسياسة Panda الجارية.
+ 
+-لإيقاف اختيار Beta للجلسة التالية والسيارة ثابتة: فعّل Offroad Mode مؤقتًا ثم نفذ `python3 /data/azera-hg-lateral-beta/install.py --disable`. الاختيار لا يفرض تبديلًا مباشرًا لسياسة Panda الجارية.
+-
+-ملفات validation الخاصة بالإصدارات الأقدم محفوظة للمراجعة التاريخية؛ الدليل الجديد لهذه النسخة هو القياس الأصلي v0.3.3 و`v034-tests.txt` و`v034_source_delta.patch`.
++VALIDATION.md يوضح ما اختُبر محليًا وما بقي متعلقًا بالجهاز الحقيقي. ملفات validation الخاصة بالإصدارات الأقدم محفوظة كتاريخ، وليست نتيجة تحقق النسخة الجديدة.
+--- v0.3.4/VALIDATION.md
++++ v0.3.5/VALIDATION.md
+@@ -1,74 +1,73 @@
+-# v0.3.4 / installer revision 7 — bounded native TX timing credit
++# Validation — HG Lateral Beta v0.3.5
+ 
+-## Confirmed observation and scope
++## Evidence and scope
+ 
+-The user supplied two v0.3.3 native reports with reason_bits=2, intervals 7875 and 7750 us, correct sequence transitions (10→11 and 7→8), zero inactive torque, bad_rx_mask=0, and controls_allowed=false while parked. The 60 s reader summary reports 6009 observed publications, 6007 accepted echoes and two rejected echoes; these counts include the reader's short acquisition period. This confirms the strict native <8000 us branch for those two rejections. It does not establish the exact native branch for every earlier moving-route disengagement, or which host/USB/SPI scheduling event shortened each interval.
++The user supplied native trace output from v0.3.4: three timing rejections at 6875, 7023 and 6220 us, with zero torque, inactive request, no permission, no bad-RX bits, and 500 us of saved credit. The run ended after three reports at 29.68 s: 2976 observed sendcan frames, 2973 accepted echoes and 3 rejected echoes. These values are preserved in tests/fixtures/native_idle_v034.json. This is a transcription of the pasted output, not a newly obtained full JSONL.
+ 
+-The fixture is a transcription of the pasted output. The full source JSONL was not attached in this turn. The prior available full driving route was already analyzed: two brake edges and one driver-150 edge explain three cancellations independently of timing; three other active cancellations had no observed input cancel and remain consistent with, but not individually proven by, the timing diagnosis. No new vehicle connection or CAN TX was performed in this development environment.
++3780 us is 10000-6220, a shortfall from the nominal publication period. It is not an independently measured one-way transport delay. The difference from the native 8000 us budget is 1780 us. The pinned pandad sends each publication as it is received, while USB and SPI operations use shared transport locks. This makes publication pacing insufficient as a guarantee of native arrival spacing, but does not identify the precise latency contribution of each device thread.
+ 
+-## Change and bound
++The user then explicitly requested a 5000 us credit cap and a 30 km/h exploration floor. This version incorporates both, plus communications admission pacing. It is not a claim of MDPS acceptance below 51 km/h, an OEM timing specification, or road validation. No vehicle was connected here; no CAN was transmitted by this development work.
+ 
+-The host producer, decoder, controller/PID, message packing and nominal 100 Hz schedule are unchanged. Native safety now maintains saved timing credit C in [0, 500] us. First acceptance and mode initialization start with C=0. For a following candidate with elapsed E since the last accepted TX:
++## Native budget and speed changes
+ 
+-- reject if E < 7500;
+-- let A = min(E, 8500) + C; reject if A < 8000;
+-- run the existing counter, permission and torque checks;
+-- only after full acceptance, C_next = min(500, A - 8000);
+-- if E > 100000, preserve the existing disarm behavior and use C_next=0 for a permitted zero-torque shutdown/recovery;
+-- rejected candidates do not commit C, the previous accepted timestamp or previous accepted counter.
++The prior 8000 us per-frame budget is retained; the saved credit cap changes from 500 to 5000 us. It starts at zero, is earned only on fully accepted longer intervals, is spent on earlier intervals and is reset on mode initialization and the existing long-gap recovery. The direct TX-hook floor is therefore 3000 us. For any N accepted intervals, sum(elapsed) >= N*8000-5000 us. Sustained above-budget traffic exhausts credit and is rejected. Rejected requests do not commit timestamps, counters or credit.
+ 
+-The clamp prevents 32-bit addition overflow after a long elapsed interval. Elapsed-time subtraction uses the existing wrap-safe uint32 helper. For each accepted interval, C_next <= C + E - 8000; summing shows any N accepted intervals occupy at least N*8000 - 500 us. Thus at most 500 us of phase advance is permitted, while the old long-term maximum of 125 accepted frames/s is retained. This is not a claim that every individual interval remains >=8 ms: the deliberate new hard floor is 7.5 ms, with earned credit required below 8 ms. Nominal host production remains 100 Hz.
++The software engage and maintain floor changes to 30 km/h. Panda checks the minimum of the four wheel raw values against 960=30*32, and the maximum remains 2880=90*32. Python controller/config and CarParams agree. The HG-only event and controlsd boundary checks allow the threshold itself; all other cars retain their existing comparisons. Falling below the floor cancels and requires a fresh physical LKAS press. PID gains and breakpoints are unchanged; no new low-speed physical tune is claimed.
+ 
+-This tolerance is a bounded engineering setting motivated by the measured 125/250 us shortfalls. It is not an OEM-validated MDPS timing limit. Physical response and robustness across all device loads remain unvalidated.
++The 384 count cap, 4/6 per-frame changes, 104-count real-time envelope, 150 driver-cancel threshold, checksum/counter/template checks, brake/body/gear/MDPS/RX gates and rejected-echo cancellation remain enabled.
+ 
+-All non-timing conditions are retained: 384 maximum, 4/6 per-frame changes, 104-count realtime envelope, driver allowance/multiplier and 150 cancel, brake/gear/body/MDPS/RX gates, counters/checksums/template ownership, arming/timeout behavior, normal host cancellation, immediate host response to rejected echoes and no automatic re-arm.
++## Communications admission pacing
+ 
+-## Diagnostics
++The new Panda board/hg_comms_pacing.h controls only endpoint-3 resume readiness when HG safety is selected and a prior command has been accepted. It withholds the existing resume callbacks until at least 8000 us after that acceptance. USB uses its normal NAK flow control; SPI keeps its normal ready flag clear. There is no command buffer, payload replacement, counter rewriting, pre-acceptance, sleeping in an interrupt, or retry after a rejected safety command.
+ 
+-V2 retains the deferred, first-pending-rejection slot and adds prior timing_credit_us. Native reason bit 2 now means interval floor or budget failure. The reader accepts V1 and V2, requires the complete V2 credit field before consuming a fragmented record, and retains the older V1 reason name when parsing historical messages. Diagnostic printing stays outside safety TX/RX interrupts. Finite serial buffers and first-pending latching mean it is not a lossless packet trace.
++The existing main loop polls between short LED fade delays. It enters a short critical section only to evaluate/release readiness. Interrupts, CAN RX, forwarding and safety input updates continue while waiting. A command delivered after that wait is checked against the then-current safety state. Mode changes and timer wrap are covered. Ordinary TX queue capacity checks still control resume. A transfer containing multiple frames is still evaluated by the native hook per frame; this pacing does not make a batch safe.
+ 
+-## Executed checks
++The existing USB bulk-write timeout is 5 ms. For the three observed gaps, a mathematically exact 8000 us admission would require 1125, 977 and 1780 us of additional wait. Actual poll/scheduling/USB overhead is not measured here. A very early transfer or a slow main loop may still time out; native firmware, host watchdogs and cancellation remain effective. The reader now stops and records an observed Transmit buffer full log. It must not be called fixed merely because error messages disappear: accepted-echo throughput must remain near the nominal 100 Hz.
+ 
+-225 tests passed in validation/v034-tests.txt:
++HG_COMMS_PACING_V1 logs cumulative release count and minimum/maximum native release intervals outside interrupt handlers. These are admission measurements, not bus wire timestamps or a count of how often a host actually encountered NAK. Native rejection V2 diagnostics remain available. Logging is bounded and not lossless.
+ 
+-- Both actual measured payload/gap pairs are rejected by compiled v0.3.3 and accepted by v0.3.4 after explicitly supplied normal 10 ms priming intervals. Those prior intervals were not in the pasted evidence; this is a counterfactual policy-boundary test, not a recreation of unrecorded transport timing.
+-- Credit starts empty, is earned by longer accepted intervals, never exceeds 500, is consumed by shorter intervals, and is not committed for rejected frames.
+-- Repeated 7500/7750/7875 us input exhausts credit and is rejected; sub-7500 input is rejected even with full credit.
+-- 12,000 adversarial candidate intervals check the native hard floor, credit bounds and cumulative bound over rolling windows up to 1000 accepted intervals.
+-- Timer wrap, nearly full-width elapsed values, >100 ms gaps and mode resets preserve the intended recovery limits.
+-- Short intervals with adequate credit still reject bad checksums/counters, excess torque, excess ramp and nonzero inactive frames; brake, ±150 driver, speed, gear, door, belt and MDPS fault inputs still remove permission.
+-- 700 identical stimulus cycles with intervals >=8 ms produce the same RX/TX and controls-permission decisions in the old and new compiled policies.
+-- Existing controller, PID, bit-13, forwarding, receive, cancellation, upgrade, rollback and loaded-firmware checks remain covered.
++## Executed verification
+ 
+-The deliberate temporary-fault line after pytest is test output, not a device report. Transaction tests substitute live vehicle callbacks. Development-key signature verification and host execution establish code/image properties, not road validation.
++262 tests passed in validation/v035-tests.txt. Coverage includes:
+ 
+-## Build and install identity
++- Compiled real safety policy comparisons: the three measured gap/payload pairs fail v0.3.4 and pass the new budget after explicitly supplied 10 ms priming intervals. Those prior intervals are artificial stimuli, not unrecorded vehicle evidence.
++- Credit earning, full-cap bursts, exhaustion, rejection without committing state, 3000 us floor, timer wrap, long-gap reset, and 12000 randomized candidate intervals checked against the rolling budget bound.
++- Compiled real CAN communications parser + new admission header + real safety dispatcher. USB/SPI readiness, CAN queues and the clock are explicit test substitutes. This is not a USB peripheral or vehicle test.
++- The three measured early-arrival intervals are held at simulated endpoint readiness, then the original bytes pass at 8000 us. Nominal 100 Hz packets pass without extra admission delay. Polling alone neither accepts nor transmits any frame.
++- A brake RX during a wait prevents a nonzero request from being accepted afterward. Multi-frame and split-buffer transfers cannot bypass native rate checks. Queue-full conditions, mode changes, communications reset, checksum faults and uint32 wrap remain covered.
++- 29.9/30/30.1 km/h boundaries checked across native safety, controller, actual CarParams, actual event code and the actual controlsd boundary block. These establish software behavior only.
++- Existing controller/PID, protocol, input cancellation, bit-13 ownership, read-only fallback, loaded-image guard, upgrade, failed-upgrade recovery and original restore contract.
+ 
+-Three installed payload files differ from v0.3.3: selection.py, hyundai_hg.h and the signed F4 image. The accompanying build source updates main.c for V2 printing and the firmware version. No bootstub is written. The same pinned base, 19 dependency guards and original rollback contract are preserved.
++Build: arm-none-eabi GCC 14.2.1, application-only F4 target, with -Wall -Wextra -Werror. verify.py passed imports, no-input inhibition, PID parameters, encoding and SHA256/development-key signature. No bootstub is installed.
+ 
+-- Firmware: HG-BETA384-v0.3.4-unknown-DEBUG
+-- Bytes: 70936
+-- SHA256: eaff1a1986bf435fbe026bd7aa8fa74294bb87461b9a42fb803c334af7fc04ad
+-- Compiler: arm-none-eabi GCC 14.2.1; firmware-build.txt contains the build output.
+-- Release base: sunnypilot 1f7233cb983f3c13fdbba47a86f8fbc796ad9211
++## Identity and sources
++
++- Application: HG-BETA384-v0.3.5-unknown-DEBUG
++- Signed application bytes: 71328
++- SHA256: 758fd1cfd1d8a4fb138cee1dc0e2265d4a35dc40c4696540f9aa78ff96e34ab6
++- Exact predecessor: HG v0.3.4; six installed payload files change, with 19 dependency guards and the original v0.2 backup preserved.
++- sunnypilot release: 1f7233cb983f3c13fdbba47a86f8fbc796ad9211
+ - Host source: 737a6c4236e843034680c951005b38d15815363f
+ - opendbc: 1a1fd1af7f1dbdcaaef733adf4a5901f37cf4858
+ - Panda: 7eab6fd61bae085e0fd44cccb79dc6451163029e
+ 
+-Upgrade from exact v0.3.3 requires three parked reboots: read-only preparation, new application loading after upgrade, then the selected beta session. Enable remains blocked until PandaSignatures matches the new image. The supplied idle reader requests no actuation and needs stationary P/brake. Zero rejections during its window is an observation, not proof of absence in every operating condition.
++Primary transport sources inspected:
++
++- https://github.com/sunnypilot/sunnypilot/blob/737a6c4236e843034680c951005b38d15815363f/selfdrive/pandad/pandad.cc
++- https://github.com/sunnypilot/sunnypilot/blob/737a6c4236e843034680c951005b38d15815363f/selfdrive/pandad/panda_comms.cc
++- https://github.com/sunnypilot/sunnypilot/blob/737a6c4236e843034680c951005b38d15815363f/selfdrive/pandad/spi.cc
++
++Hardware acceptance, actual NAK/resume timing, behavior under device load and MDPS torque response remain to be observed on the device. The initial supplied check is parked, P + brake, no LKAS press; it does not certify moving operation. The 30 km/h exploration is for an appropriate controlled closed test area.
+ 
+ ## Reproduction
+ 
+-With compatible pycapnp/numpy/cffi/pytest/GCC and ARM GCC/binutils/SCons/pycryptodome:
++With pycapnp/numpy/cffi/pytest/GCC and ARM GCC/binutils/SCons/pycryptodome available:
+ 
+ ```bash
+ PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=opendbc_repo:. python3 -m pytest -q tests
+-hg_timing_root="$PWD"
+-cd panda
+-PYTHONPATH="$hg_timing_root/opendbc_repo" python3 -m SCons --minimal board/obj/panda.bin.signed
+-cd "$hg_timing_root"
++PYTHONPATH=opendbc_repo python3 -m SCons -C panda --minimal board/obj/panda.bin.signed
+ python3 build_package.py
+-PYTHONPATH=opendbc_repo:. python3 verify.py --root .
++PYTHONPATH=opendbc_repo python3 verify.py --root .
+ ```
+ 
+-Do not set RELEASE, CERT or DEBUG for the recorded image. Build outside a Git tree to reproduce the embedded unknown revision. The package includes source, generated headers and signed application; object caches and development toolchain dependencies are excluded.
++The suite prints a deliberate temporary-fault message in a fault injection test. It is not device telemetry. Older validation files are retained solely as history.
+--- v0.3.4/build_package.py
++++ v0.3.5/build_package.py
+@@ -37,16 +37,17 @@
+ fw=r/"panda/board/obj/panda.bin.signed"
+ firmware.update(sha256=sha(fw),bytes=fw.stat().st_size,version=(r/"panda/board/obj/version").read_text().strip())
+ manifest={
+- "version":"0.3.4","installer_revision":7,"build_id":"HG-LATERAL-BETA-0.3.4","phase":"experimental-lateral-controller",
++ "version":"0.3.5","installer_revision":8,"build_id":"HG-LATERAL-BETA-0.3.5","phase":"experimental-lateral-controller",
+  "base_repository":m["base_repository"],"base_commit":m["base_commit"],
+  "source_master_commit":m["source_master_commit"],"panda_source_commit":m["panda_source_commit"],
+  "opendbc_source_commit":m["opendbc_source_commit"],
+- "requires":"Pinned sunnypilot base plus exact installed HG v0.3.3 for --upgrade, or HG MDPS Test v0.2.0 for fresh --apply",
++ "requires":"Pinned sunnypilot base plus exact installed HG v0.3.4 for --upgrade, or HG MDPS Test v0.2.0 for fresh --apply",
+  "hardware":m["hardware"],"files":entries,"dependency_guards":guards,"firmware":firmware,
+  "limits":{"max_torque_counts":384,"rate_up_counts_per_frame":4,"rate_down_counts_per_frame":6,
+-           "nominal_rate_hz":100,"min_active_speed_kph":51,"min_engage_speed_kph":55,"max_development_speed_kph":90,
++           "nominal_rate_hz":100,"min_active_speed_kph":30,"min_engage_speed_kph":30,"max_development_speed_kph":90,
+            "driver_override_counts":150,"driver_allowance_counts":50,"driver_multiplier":2,
+-           "native_tx_period_budget_us":8000,"native_tx_jitter_credit_us":500,"native_tx_hard_floor_us":7500,
++           "native_tx_period_budget_us":8000,"native_tx_jitter_credit_us":5000,"native_tx_hard_floor_us":3000,
++           "comms_admission_interval_us":8000,
+            "physical_limits_validated":False},
+  "shipping_behavior":"Explicit beta selection; physical LKAS enable; normal controlsd PID; no pedal/cruise TX",
+  "physical_vehicle_validation":False,"road_ready_claim":False
+--- v0.3.4/build_safety.py
++++ v0.3.5/build_safety.py
+@@ -34,6 +34,7 @@
+     "gcc", "-shared", "-fPIC", "-Wall", "-Wextra", "-Werror", "-nostdlib",
+     "-fno-builtin", "-std=gnu11", "-Wfatal-errors", "-Wno-pointer-to-int-cast",
+     "-I", str(Path(opendbc_root).resolve()), "-I", str(PACKAGE),
++    "-I", str(PACKAGE / "panda"),
+     str(source), "-o", str(library),
+   ], check=True, capture_output=True, text=True)
+   return library
+--- v0.3.4/host/selfdrive/car/car_specific.py
++++ v0.3.5/host/selfdrive/car/car_specific.py
+@@ -52,7 +52,7 @@
+         events.remove(EventName.gasPressedOverride)
+       if CS.vEgo < self.CP.minEnableSpeed:
+         events.add(EventName.belowEngageSpeed)
+-      if CS.vEgo <= self.CP.minSteerSpeed:
++      if CS.vEgo < self.CP.minSteerSpeed:
+         events.add(EventName.belowSteerSpeed)
+       if CS.vEgo > 90. / 3.6:
+         events.add(EventName.speedTooHigh)
+--- v0.3.4/host/selfdrive/controls/controlsd.py
++++ v0.3.5/host/selfdrive/controls/controlsd.py
+@@ -114,6 +114,8 @@
+ 
+     # Check which actuators can be enabled
+     standstill = abs(CS.vEgo) <= max(self.CP.minSteerSpeed, 0.3) or CS.standstill
++    if self.CP.carFingerprint == "HYUNDAI_AZERA_HG_LATERAL_BETA":
++      standstill = abs(CS.vEgo) < max(self.CP.minSteerSpeed, 0.3) or CS.standstill
+ 
+     # Get which state to use for active lateral control
+     _lat_active = self.get_lat_active(self.sm)
+--- v0.3.4/install.py
++++ v0.3.5/install.py
+@@ -11,7 +11,7 @@
+ import installer_core as core
+ import upgrade
+ 
+-BUILD_ID = "HG-LATERAL-BETA-0.3.4"
++BUILD_ID = "HG-LATERAL-BETA-0.3.5"
+ 
+ def write_selection(state_dir, enabled):
+   core.save_json(state_dir / "selection.json", {"build_id": BUILD_ID, "enabled": bool(enabled)})
+@@ -67,7 +67,7 @@
+   for name in ("check", "apply", "status", "enable", "disable", "restore", "prepare-upgrade", "upgrade", "recover-upgrade"):
+     action.add_argument("--" + name, action="store_true")
+   args = parser.parse_args()
+-  print("HG_BETA_INSTALLER_REVISION: 7")
++  print("HG_BETA_INSTALLER_REVISION: 8")
+   root = args.root.resolve()
+   state_dir = root.parent / "azera-hg-beta-state"
+   data = core.manifest()
+--- v0.3.4/opendbc_repo/opendbc/car/hyundai_hg/beta_config.py
++++ v0.3.5/opendbc_repo/opendbc/car/hyundai_hg/beta_config.py
+@@ -7,8 +7,9 @@
+ STEER_MAX = 384
+ STEER_DELTA_UP = 4
+ STEER_DELTA_DOWN = 6
+-MIN_ACTIVE_SPEED_KPH = 51.0
+-MIN_ENGAGE_SPEED_KPH = 55.0
++# Requested exploration floor; NOT a measured MDPS acceptance threshold.
++MIN_ACTIVE_SPEED_KPH = 30.0
++MIN_ENGAGE_SPEED_KPH = 30.0
+ MAX_DEVELOPMENT_SPEED_KPH = 90.0
+ MASS_KG = 1700.0
+ WHEELBASE_M = 2.845
+--- v0.3.4/opendbc_repo/opendbc/car/hyundai_hg/selection.py
++++ v0.3.5/opendbc_repo/opendbc/car/hyundai_hg/selection.py
+@@ -2,7 +2,7 @@
+ import json
+ from pathlib import Path
+ 
+-BUILD_ID = "HG-LATERAL-BETA-0.3.4"
++BUILD_ID = "HG-LATERAL-BETA-0.3.5"
+ 
+ def selection_path():
+   # /data/openpilot/opendbc_repo/opendbc/car/hyundai_hg -> /data
+--- v0.3.4/opendbc_repo/opendbc/safety/modes/hyundai_hg.h
++++ v0.3.5/opendbc_repo/opendbc/safety/modes/hyundai_hg.h
+@@ -41,13 +41,14 @@
+ static uint32_t hg_armed_since;
+ 
+ // Keep the prior sustained-rate ceiling (one accepted frame per 8000 us),
+-// allowing at most 500 us of saved timing credit to absorb transport jitter.
+-// The measured v0.3.3 rejections were 7875 and 7750 us. Credit is earned only
+-// by accepted intervals longer than 8000 us, never accumulates above 500 us,
+-// and is spent on shorter intervals. No interval below 7500 us is accepted.
+-// For any N accepted intervals: sum(elapsed) >= N*8000 - 500 us.
++// allowing at most 5000 us of saved timing credit as explicitly requested.
++// Credit is earned only by accepted intervals longer than 8000 us. This is
++// bounded burst tolerance, NOT permission for a sustained faster stream.
++// The application separately paces endpoint-3 admission to >=8000 us.
++// Direct TX-hook calls still enforce a 3000 us floor and the earned budget.
++// For any N accepted intervals: sum(elapsed) >= N*8000 - 5000 us.
+ #define HG_TX_PERIOD_US 8000U
+-#define HG_TX_JITTER_US 500U
++#define HG_TX_JITTER_US 5000U
+ #define HG_TX_FLOOR_US (HG_TX_PERIOD_US - HG_TX_JITTER_US)
+ static uint32_t hg_tx_credit_us;
+ 
+@@ -136,7 +137,7 @@
+             (s->wrong_counters == 0) && (get_ts_elapsed(now, s->last_timestamp) <= hg_deadlines[i]);
+   }
+   ready = ready && hg_drive && hg_body_ok &&
+-          (hg_min_wheel_speed >= (hg_armed ? 1632U : 1760U)) && (hg_max_wheel_speed <= 2880U) &&
++          (hg_min_wheel_speed >= 960U) && (hg_max_wheel_speed <= 2880U) &&
+           !hg_brake_abs && !hg_brake_engine &&
+           (ABS(hg_driver) < 150) && !relay_malfunction;
+   return ready;
+--- v0.3.4/panda/SConscript
++++ v0.3.5/panda/SConscript
+@@ -3,7 +3,7 @@
+ import subprocess
+ 
+ PREFIX = "arm-none-eabi-"
+-BUILDER = "HG-BETA384-v0.3.4"
++BUILDER = "HG-BETA384-v0.3.5"
+ 
+ common_flags = []
+ 
+--- v0.3.4/panda/board/can_comms.h
++++ v0.3.5/panda/board/can_comms.h
+@@ -11,6 +11,8 @@
+   * the overflow buffers are reset by a dedicated control transfer handler,
+     which is sent by the host on each start of a connection.
+ */
++
++#include "board/hg_comms_pacing.h"
+ 
+ typedef struct {
+   uint32_t ptr;
+@@ -113,10 +115,14 @@
+ 
+ // TODO: make this more general!
+ void refresh_can_tx_slots_available(void) {
+-  if (can_tx_check_min_slots_free(MAX_CAN_MSGS_PER_USB_BULK_TRANSFER)) {
+-    can_tx_comms_resume_usb();
++  ENTER_CRITICAL();
++  if (hg_comms_admit()) {
++    if (can_tx_check_min_slots_free(MAX_CAN_MSGS_PER_USB_BULK_TRANSFER)) {
++      can_tx_comms_resume_usb();
++    }
++    if (can_tx_check_min_slots_free(MAX_CAN_MSGS_PER_SPI_BULK_TRANSFER)) {
++      can_tx_comms_resume_spi();
++    }
+   }
+-  if (can_tx_check_min_slots_free(MAX_CAN_MSGS_PER_SPI_BULK_TRANSFER)) {
+-    can_tx_comms_resume_spi();
+-  }
++  EXIT_CRITICAL();
+ }
+--- /dev/null
++++ v0.3.5/panda/board/hg_comms_pacing.h
+@@ -0,0 +1,46 @@
++#pragma once
++
++// HG only: pace endpoint-3 admission BEFORE the unchanged safety TX hook.
++// USB keeps its ordinary NAK/backpressure until due. SPI keeps its existing
++// ready flag clear. No packet is copied, rewritten, accepted, or queued here.
++// A multi-frame transfer still reaches the native per-frame timing checks.
++// The host's ordinary transfer timeout and every safety check remain active.
++#define HG_COMMS_MIN_INTERVAL_US 8000U
++static volatile bool hg_comms_waiting;
++static volatile uint32_t hg_comms_release_count;
++static volatile uint32_t hg_comms_min_release_us = UINT32_MAX;
++static volatile uint32_t hg_comms_max_release_us;
++
++static bool hg_comms_tx_due(void) {
++  return (current_safety_mode != SAFETY_HYUNDAI_HG) || !hg_tx_seen ||
++         (get_ts_elapsed(microsecond_timer_get(), hg_last_tx) >= HG_COMMS_MIN_INTERVAL_US);
++}
++
++// Caller holds the normal communications critical section.
++static bool hg_comms_admit(void) {
++  if (!hg_comms_tx_due()) {
++    hg_comms_waiting = true;
++    return false;
++  }
++  if (hg_comms_waiting && (current_safety_mode == SAFETY_HYUNDAI_HG) && hg_tx_seen) {
++    const uint32_t elapsed = get_ts_elapsed(microsecond_timer_get(), hg_last_tx);
++    hg_comms_release_count += 1U;
++    hg_comms_min_release_us = MIN(hg_comms_min_release_us, elapsed);
++    hg_comms_max_release_us = MAX(hg_comms_max_release_us, elapsed);
++  }
++  hg_comms_waiting = false;
++  return true;
++}
++
++// Called between each short LED-fade delay in the existing main loop, and at
++// its top. It does not spin, sleep, or hold interrupts while waiting. RX,
++// forwarding, heartbeat and brake/driver cancellation continue normally.
++static void hg_comms_pacing_poll(void) {
++  if (hg_comms_waiting) {
++    ENTER_CRITICAL();
++    if (hg_comms_tx_due()) {
++      refresh_can_tx_slots_available();
++    }
++    EXIT_CRITICAL();
++  }
++}
+--- v0.3.4/panda/board/main.c
++++ v0.3.5/panda/board/main.c
+@@ -68,6 +68,24 @@
+   }
+ }
+ 
++// Slow main-loop diagnostics only; never print from transport or CAN IRQs.
++static void hg_flush_comms_pace_trace(void) {
++  static uint32_t last_reported;
++  uint32_t count, min_us, max_us;
++  ENTER_CRITICAL();
++  count = hg_comms_release_count;
++  min_us = hg_comms_min_release_us;
++  max_us = hg_comms_max_release_us;
++  EXIT_CRITICAL();
++  if (count != last_reported) {
++    last_reported = count;
++    print("HG_COMMS_PACING_V1 n="); puth(count);
++    print(" min="); puth(min_us);
++    print(" max="); puth(max_us);
++    print("\n");
++  }
++}
++
+ // ****************************** safety mode ******************************
+ 
+ // this is the only way to leave silent mode
+@@ -373,22 +391,28 @@
+ 
+   // LED should keep on blinking all the time
+   while (true) {
++    hg_comms_pacing_poll();
+     hg_flush_tx_trace();
++    hg_flush_comms_pace_trace();
+     if (power_save_status == POWER_SAVE_STATUS_DISABLED) {
+       #ifdef DEBUG_FAULTS
+       if (fault_status == FAULT_STATUS_NONE) {
+       #endif
+         // useful for debugging, fade breaks = panda is overloaded
+         for (uint32_t fade = 0U; fade < MAX_LED_FADE; fade += 1U) {
++          hg_comms_pacing_poll();
+           led_set(LED_RED, true);
+           delay(fade >> 4);
++          hg_comms_pacing_poll();
+           led_set(LED_RED, false);
+           delay((MAX_LED_FADE - fade) >> 4);
+         }
+ 
+         for (uint32_t fade = MAX_LED_FADE; fade > 0U; fade -= 1U) {
++          hg_comms_pacing_poll();
+           led_set(LED_RED, true);
+           delay(fade >> 4);
++          hg_comms_pacing_poll();
+           led_set(LED_RED, false);
+           delay((MAX_LED_FADE - fade) >> 4);
+         }
+--- v0.3.4/tests/test_beta.py
++++ v0.3.5/tests/test_beta.py
+@@ -47,7 +47,7 @@
+ 
+ @pytest.mark.parametrize("condition", [{"brake": True}, {"gear": 0}, {"gear": 7},
+   {"door": True}, {"belt": True}, {"driver": 150}, {"driver": -150},
+-  {"mdps_fault": True}, {"speed_kph": 50.9}, {"speed_kph": 90.1}])
++  {"mdps_fault": True}, {"speed_kph": 29.9}, {"speed_kph": 90.1}])
+ def test_cancel_gates_and_no_automatic_resume(stack, condition):
+   arm(stack)
+   row = tick(stack, 10, **condition)
+@@ -58,18 +58,19 @@
+     assert row["controller"]["applied_counts"] == 0
+     assert not row["c_controls_allowed"]
+ 
+-@pytest.mark.parametrize("speed,enabled", [(0, False), (51, False), (54.9, False),
+-                                          (55, True), (60, True), (90, True), (90.1, False)])
+-def test_engagement_speed_hysteresis(stack, speed, enabled):
++@pytest.mark.parametrize("speed,enabled", [(0, False), (29, False), (29.9, False),
++                                          (30, True), (31, True), (50, True), (51, True),
++                                          (60, True), (90, True), (90.1, False)])
++def test_requested_exploration_speed_window(stack, speed, enabled):
+   for i in range(10):
+     row = tick(stack, i, speed_kph=speed, button=i == 5)
+   assert row["c_controls_allowed"] is enabled
+   assert row["controller"]["armed"] is enabled
+ 
+-def test_remains_armed_down_to_51_then_requires_fresh_press(stack):
++def test_remains_armed_down_to_30_then_requires_fresh_press(stack):
+   arm(stack)
+-  assert tick(stack, 10, speed_kph=51)["c_controls_allowed"]
+-  assert not tick(stack, 11, speed_kph=50.9)["c_controls_allowed"]
++  assert tick(stack, 10, speed_kph=30)["c_controls_allowed"]
++  assert not tick(stack, 11, speed_kph=29.9)["c_controls_allowed"]
+   for i in range(12, 15):
+     assert not tick(stack, i)["c_controls_allowed"]
+   assert tick(stack, 15, button=True)["c_controls_allowed"]
+--- /dev/null
++++ v0.3.5/tests/test_comms_pacing.py
+@@ -0,0 +1,265 @@
++"""Compile the real comms parser, pacing header and safety hook together.
++
++USB/SPI endpoint readiness, CAN queues and time are explicit host substitutes.
++This exercises backpressure/state transitions; it is not an STM32 USB test.
++"""
++import json
++from pathlib import Path
++
++import pytest
++
++import build_safety
++from bench_stack import Stack
++from opendbc.car.hyundai_hg.hg_controller import pack_request
++from tests.test_beta import arm
++from trace_idle import PacingLines
++
++ROOT = Path(__file__).resolve().parents[1]
++OBSERVED = json.loads((ROOT/'tests/fixtures/native_idle_v034.json').read_text())
++WRAPPER = r'''
++#include <string.h>
++#define MAX_CAN_MSGS_PER_USB_BULK_TRANSFER 51U
++#define MAX_CAN_MSGS_PER_SPI_BULK_TRANSFER 170U
++static int critical_depth;
++#define ENTER_CRITICAL() critical_depth++
++#define EXIT_CRITICAL() critical_depth--
++static bool usb_ready = true, usb_processing, spi_ready = true, slots_free = true;
++static unsigned int accepted, rejected, last_accepted_us;
++static unsigned int last_reason;
++static unsigned char last_data[4];
++typedef int can_ring;
++static can_ring can_rx_q;
++bool can_pop(can_ring *q, CANPacket_t *p) { (void)q; (void)p; return false; }
++bool can_tx_check_min_slots_free(uint32_t slots) { (void)slots; return slots_free; }
++void can_tx_comms_resume_usb(void) { if (!usb_processing) usb_ready = true; }
++void can_tx_comms_resume_spi(void) { spi_ready = true; }
++void refresh_can_tx_slots_available(void);
++void can_send(CANPacket_t *p, uint8_t bus, bool skip) {
++  (void)bus;
++  if (!skip && safety_tx_hook(p)) {
++    accepted++; last_accepted_us = microsecond_timer_get();
++    memcpy(last_data, p->data, 4);
++  } else {
++    rejected++; last_reason = hg_tx_trace.reason;
++  }
++}
++#include "panda/board/can_comms.h"
++void transport_refresh(void) { refresh_can_tx_slots_available(); }
++void transport_mark_completed(void) { usb_ready = false; spi_ready = false; refresh_can_tx_slots_available(); }
++void transport_poll(void) { hg_comms_pacing_poll(); }
++void transport_slots(bool value) { slots_free = value; }
++void transport_reset_comms(void) { comms_can_reset(); refresh_can_tx_slots_available(); }
++void transport_other_mode(void) { set_safety_hooks(SAFETY_NOOUTPUT, 0U); }
++void transport_seed(unsigned int counter, unsigned int now) {
++  unsigned int raw = 1024U | ((counter & 15U) << 14);
++  CANPacket_t p = {.addr = 0x248U, .bus = 0U, .data_len_code = 4U};
++  for (int i = 0; i < 3; ++i) p.data[i] = (raw >> (i*8)) & 255U;
++  p.data[3] = (p.data[0]+p.data[1]+p.data[2]) & 255U;
++  set_timer(now);
++  p.bus = 2U; can_set_checksum(&p); safety_rx_hook(&p); // actual camera-presence prerequisite
++  p.bus = 0U; can_set_checksum(&p); safety_tx_hook(&p);
++  hg_tx_trace_pending = false; hg_tx_trace_count = 0;
++  transport_mark_completed();
++}
++int transport_write_bytes(const unsigned char *wire, unsigned int length, bool spi, unsigned int split) {
++  if (spi ? !spi_ready : !usb_ready) return 0; // ordinary NAK; no packet taken
++  usb_processing = !spi;
++  if (spi) spi_ready = false; else usb_ready = false;
++  if (split > 0U && split < length) {
++    comms_can_write(wire, split);
++    comms_can_write(wire+split, length-split);
++  } else comms_can_write(wire, length);
++  usb_processing = false;
++  refresh_can_tx_slots_available(); // USB short-transfer completion
++  return 1;
++}
++int transport_write(CANPacket_t *p, unsigned int count, bool spi, unsigned int split) {
++  if (count != 1U) return -1;
++  can_set_checksum(p);
++  return transport_write_bytes((const unsigned char*)p, 10U, spi, split);
++}
++unsigned int transport_get(unsigned int index) {
++  switch(index) {
++    case 0: return usb_ready;
++    case 1: return spi_ready;
++    case 2: return accepted;
++    case 3: return rejected;
++    case 4: return last_accepted_us;
++    case 5: return last_reason;
++    case 6: return hg_comms_waiting;
++    case 7: return critical_depth;
++    case 8: return hg_comms_release_count;
++    case 9: return hg_comms_min_release_us;
++    case 10: return hg_comms_max_release_us;
++    case 11: return hg_last_tx;
++    case 12: return hg_tx_counter;
++    default: return 0;
++  }
++}
++'''
++CDEF = '''
++void transport_refresh(void); void transport_poll(void); void transport_slots(bool);
++void transport_reset_comms(void); void transport_other_mode(void);
++void transport_mark_completed(void);
++void transport_seed(unsigned int, unsigned int);
++int transport_write(CANPacket_t *, unsigned int, bool, unsigned int);
++int transport_write_bytes(const unsigned char *, unsigned int, bool, unsigned int);
++unsigned int transport_get(unsigned int);
++'''
++
++
++@pytest.fixture
++def transport(monkeypatch):
++  monkeypatch.setattr(build_safety, 'WRAPPER', build_safety.WRAPPER + WRAPPER)
++  s = Stack()
++  s.safety.ffi.cdef(CDEF)
++  return s
++
++
++def packet(s, sequence=1, torque=0, active=False):
++  data = pack_request(bytes.fromhex('00040004'), torque, active, sequence)
++  return s.safety.packet(0x248, data, 0)
++
++
++@pytest.mark.parametrize('row', OBSERVED['rows'])
++@pytest.mark.parametrize('spi', [False, True])
++def test_measured_early_arrivals_wait_then_unchanged_payload_passes(transport, row, spi):
++  s = transport.safety
++  lib = s.lib
++  lib.transport_seed(row['previous_counter'], 1_000_000)
++  p = s.packet(0x248, bytes.fromhex(row['data']), 0)
++  lib.set_timer(1_000_000+row['interval_us'])
++  lib.transport_poll()
++  assert lib.transport_write(p, 1, spi, 0) == 0
++  assert lib.transport_get(2) == lib.transport_get(3) == 0
++  # Advance simulated main-loop polling to the minimum allowed admission time.
++  lib.set_timer(1_008_000)
++  lib.transport_poll()
++  assert lib.transport_write(p, 1, spi, 0) == 1
++  assert lib.transport_get(2) == 1 and lib.transport_get(3) == 0
++  assert lib.transport_get(4) == 1_008_000
++  assert lib.transport_get(9) == 8000 and lib.transport_get(7) == 0
++  assert 8000-row['interval_us'] < 5000  # existing USB timeout; poll delay excluded
++
++
++def test_native_guard_still_rejects_early_interval_without_earned_credit(transport):
++  s = transport.safety
++  row = OBSERVED['rows'][2]
++  s.lib.transport_seed(row['previous_counter'], 1_000_000)
++  s.lib.set_timer(1_006_220)
++  assert not s.lib.safety_tx_hook(s.packet(0x248, bytes.fromhex(row['data']), 0))
++  assert s.lib.transport_get(11) == 1_000_000
++
++
++@pytest.mark.parametrize('spi', [False, True])
++def test_nominal_100hz_has_no_gate_delay_and_no_payload_backlog(transport, spi):
++  s = transport.safety
++  s.lib.transport_seed(15, 990_000)
++  for i in range(1000):
++    s.lib.set_timer(1_000_000+i*10_000)
++    s.lib.transport_poll()
++    assert s.lib.transport_write(packet(transport, i % 16), 1, spi, 0) == 1
++    assert s.lib.transport_get(2) == i+1 and s.lib.transport_get(3) == 0
++  assert s.lib.transport_get(9) == 10000
++
++
++def test_no_frame_is_held_or_sent_by_the_pacing_poll(transport):
++  s = transport.safety
++  s.lib.transport_seed(0, 1_000_000)
++  for dt in range(0, 9000, 25):
++    s.lib.set_timer(1_000_000+dt)
++    s.lib.transport_poll()
++    assert s.lib.transport_get(2) == s.lib.transport_get(3) == 0
++    assert s.lib.transport_get(7) == 0
++  assert s.lib.transport_get(0) == 1
++
++
++@pytest.mark.parametrize('split', [0, 1, 5, 6, 9, 10, 11, 19])
++def test_multiple_frames_in_one_transfer_cannot_bypass_native_rate_check(transport, split):
++  s = transport.safety
++  s.lib.transport_seed(0, 1_000_000)
++  s.lib.set_timer(1_010_000)
++  s.lib.transport_poll()
++  # Real wire representation avoids assuming the host CFFI's padded struct
++  # stride equals the F4 C struct stride.
++  wire = b''.join(bytes(s.ffi.buffer(packet(transport, i), 10)) for i in (1, 2))
++  assert s.lib.transport_write_bytes(wire, len(wire), False, split) == 1
++  assert s.lib.transport_get(2) == 1 and s.lib.transport_get(3) == 1
++  assert s.lib.transport_get(5) == 2
++  assert s.lib.transport_get(12) == 1
++
++
++def test_brake_received_during_nak_wait_still_rejects_pending_host_command(transport):
++  arm(transport)
++  s = transport.safety
++  s.lib.transport_mark_completed()
++  s.lib.set_timer(1_096_220)
++  p = packet(transport, transport.ci.CS.hg.sequence, 1, True)
++  assert s.lib.transport_write(p, 1, False, 0) == 0
++  # Brake changes on the real RX safety path while host transport is NAK'd.
++  engine = bytes.fromhex('0000000002000000')
++  assert s.lib.safety_rx_hook(s.packet(0x329, engine, 0))
++  assert not s.lib.get_controls_allowed()
++  s.lib.set_timer(1_098_000)
++  s.lib.transport_poll()
++  assert s.lib.transport_write(p, 1, False, 0) == 1
++  assert s.lib.transport_get(2) == 0 and s.lib.transport_get(3) == 1
++  assert s.lib.transport_get(5) == 8
++
++
++@pytest.mark.parametrize('reset', ['mode', 'comms', 'timer_wrap', 'slots'])
++def test_reset_wrap_and_queue_availability(transport, reset):
++  s = transport.safety
++  start = 0xFFFFF000 if reset == 'timer_wrap' else 1_000_000
++  s.lib.transport_seed(0, start)
++  if reset == 'mode':
++    s.lib.transport_other_mode()
++    s.lib.transport_poll()
++    assert s.lib.transport_get(0) == s.lib.transport_get(1) == 1
++    assert not s.lib.get_controls_allowed()
++  else:
++    if reset == 'comms':
++      s.lib.transport_reset_comms()
++    if reset == 'slots':
++      s.lib.transport_slots(False)
++    s.lib.set_timer((start+7999) & 0xFFFFFFFF)
++    s.lib.transport_poll()
++    assert s.lib.transport_get(0) == 0
++    s.lib.set_timer((start+8000) & 0xFFFFFFFF)
++    s.lib.transport_poll()
++    assert bool(s.lib.transport_get(0)) == (reset != 'slots')
++    if reset == 'slots':
++      s.lib.transport_slots(True)
++      s.lib.transport_refresh()
++    assert s.lib.transport_get(0) == s.lib.transport_get(1) == 1
++  assert s.lib.transport_get(7) == 0
++
++
++def test_bad_checksum_rejected_after_admission(transport):
++  s = transport.safety
++  s.lib.transport_seed(0, 1_000_000)
++  s.lib.set_timer(1_008_000)
++  s.lib.transport_poll()
++  p = packet(transport)
++  p.data[3] ^= 1
++  assert s.lib.transport_write(p, 1, False, 0) == 1
++  assert s.lib.transport_get(2) == 0 and s.lib.transport_get(3) == 1
++  assert s.lib.transport_get(5) == 1
++
++
++def test_pacing_log_parser_handles_fragmented_reports():
++  parser = PacingLines()
++  line = 'HG_COMMS_PACING_V1 n=000001ff min=00001f40 max=00001f51\n'
++  assert parser.feed(line[:44]) == []
++  row, = parser.feed(line[44:])
++  assert row['release_count'] == 511
++  assert row['minimum_release_interval_us'] == 8000
++  assert row['maximum_release_interval_us'] == 8017
++  assert parser.feed('other text') == []
++
++
++def test_native_floor_and_budget_are_separate_from_comms_admission():
++  source = (ROOT/'opendbc_repo/opendbc/safety/modes/hyundai_hg.h').read_text()
++  admission = (ROOT/'panda/board/hg_comms_pacing.h').read_text()
++  assert '#define HG_TX_JITTER_US 5000U' in source
++  assert '#define HG_COMMS_MIN_INTERVAL_US 8000U' in admission
+--- v0.3.4/tests/test_native_trace.py
++++ v0.3.5/tests/test_native_trace.py
+@@ -47,19 +47,19 @@
+   return s
+ 
+ 
+-@pytest.mark.parametrize('delta', [0, 5000, 7499, 7500, 7750, 7875, 7999, 8000, 9000, 10000])
++@pytest.mark.parametrize('delta', [0, 1000, 2999, 3000, 5000, 6220, 6875, 7023, 7999, 8000, 10000])
+ def test_native_interval_boundary_with_earned_credit(traced, delta):
+   s = traced.safety
+   h = traced.ci.CS.hg
+   data = pack_request(bytes.fromhex('00040004'), 0, True, h.sequence)
+   s.lib.set_timer(1_090_000 + delta)
+   accepted = s.lib.safety_tx_hook(s.packet(0x248, data, 0))
+-  assert bool(accepted) == (delta >= 7500)
+-  if delta < 7500:
++  assert bool(accepted) == (delta >= 3000)
++  if delta < 3000:
+     assert s.lib.trace_field(1) == 2
+     assert s.lib.trace_field(2) == delta
+     assert s.lib.trace_field(3) == int.from_bytes(data, 'little')
+-    assert s.lib.trace_field(9) == 500
++    assert s.lib.trace_field(9) == 5000
+     assert not s.lib.get_controls_allowed()
+   else:
+     assert s.lib.trace_field(8) == 0
+@@ -69,15 +69,15 @@
+   s = traced.safety
+   h = traced.ci.CS.hg
+   data = pack_request(bytes.fromhex('00040004'), 0, True, h.sequence)
+-  for dt in (1000, 2000, 3000):
++  for dt in (1000, 2000, 2500):
+     s.lib.set_timer(1_090_000 + dt)
+     assert not s.lib.safety_tx_hook(s.packet(0x248, data, 0))
+   assert s.lib.trace_field(0) == 1 and s.lib.trace_field(8) == 3
+   assert s.lib.trace_field(2) == 1000
+   s.lib.trace_clear()
+-  s.lib.set_timer(1_094_000)
++  s.lib.set_timer(1_092_999)
+   assert not s.lib.safety_tx_hook(s.packet(0x248, data, 0))
+-  assert s.lib.trace_field(0) == 4 and s.lib.trace_field(2) == 4000
++  assert s.lib.trace_field(0) == 4 and s.lib.trace_field(2) == 2999
+ 
+ 
+ @pytest.mark.parametrize('episode', [e for e in RECORDED['episodes'] if e['classification'] != 'no_observed_input_cancel_native_reason_unknown'])
+@@ -130,7 +130,8 @@
+   now, tx_count = 1_000_000, 0
+   for i in range(700):
+     now += rng.choice([8000, 10000, 10000, 11000, 110000])
+-    inputs = synthetic_inputs(i, speed_kph=rng.choice([50, 60, 60, 60, 91]),
++    # Compare outside the intentionally changed 30..55 km/h region.
++    inputs = synthetic_inputs(i, speed_kph=rng.choice([29, 60, 60, 60, 91]),
+                               button=(i%30 == 5), driver=rng.choice([0, 0, 30, 150]),
+                               brake=(i%43==0))
+     for s in (new, old): s.lib.set_timer(now)
+--- v0.3.4/tests/test_timing.py
++++ v0.3.5/tests/test_timing.py
+@@ -146,7 +146,7 @@
+   bad = pack_request(bytes.fromhex("00040004"), h.last_torque, True, h.sequence)
+   # The real host already consumed this counter when it published the frame.
+   h.sequence = (h.sequence + 1) & 15
+-  stack.safety.lib.set_timer(1_095_000)
++  stack.safety.lib.set_timer(1_092_500)  # below the current native 3000 us floor
+   assert not stack.safety.lib.safety_tx_hook(stack.safety.packet(0x248, bad, 0))
+   # Echo arrives while all real MDPS feedback is still healthy.
+   frames = synthetic_inputs(10) + [CanData(0x248, bad, 192)]
+@@ -232,3 +232,29 @@
+     after = next(e for e in new["files"] if e["path"] == path)
+     assert before == after
+     assert hashlib.sha256((ROOT / "payload" / path).read_bytes()).hexdigest() == before["after_sha256"]
++
++
++@pytest.mark.parametrize('speed,below', [(29.9, True), (30.0, False), (30.1, False), (50.0, False)])
++def test_30kmh_params_events_and_controlsd_agree(speed, below):
++  import textwrap
++  stack = Stack()
++  cp = stack.ci.CP
++  assert cp.minEnableSpeed == pytest.approx(30/3.6)
++  assert cp.minSteerSpeed == pytest.approx(30/3.6)
++  scope = {"Events": EventSet, "EventName": EventNames(), "ButtonType": structs.CarState.ButtonEvent.Type,
++           "GearShifter": structs.CarState.GearShifter, "MAX_CTRL_SPEED": 55., "DT_CTRL": .01}
++  cls = class_from_source("host/selfdrive/car/car_specific.py", "CarSpecificEvents", scope)
++  cs, previous = structs.CarState(), structs.CarState()
++  cs.vEgo = speed/3.6
++  cs.standstill = False
++  cs.gearShifter = structs.CarState.GearShifter.drive
++  events = cls(cp).update(cs, previous, structs.CarControl()).names
++  assert ('belowEngageSpeed' in events) is below
++  assert ('belowSteerSpeed' in events) is below
++  # Execute the actual controlsd boundary block, not a second formula.
++  source = (ROOT/'host/selfdrive/controls/controlsd.py').read_text()
++  start = source.index('    standstill = abs(CS.vEgo)')
++  end = source.index('    # Get which state', start)
++  scope = {'CS': cs, 'self': SimpleNamespace(CP=cp)}
++  exec(textwrap.dedent(source[start:end]), scope)
++  assert scope['standstill'] is below
+--- v0.3.4/tests/test_timing_credit.py
++++ v0.3.5/tests/test_timing_credit.py
+@@ -13,7 +13,7 @@
+ from tests.test_beta import arm
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+-MEASURED = json.loads((ROOT/'tests/fixtures/native_idle_v033.json').read_text())
++MEASURED = json.loads((ROOT/'tests/fixtures/native_idle_v034.json').read_text())
+ GETTERS = r'''
+ unsigned int get_credit(void) { return hg_tx_credit_us; }
+ unsigned int get_last_accepted_time(void) { return hg_last_tx; }
+@@ -43,10 +43,10 @@
+   return bool(s.lib.safety_tx_hook(s.packet(0x248, data, 0)))
+ 
+ 
+-@pytest.mark.parametrize('sample', MEASURED['native_reports'])
++@pytest.mark.parametrize('sample', MEASURED['rows'])
+ def test_measured_payload_and_gap_after_explicit_normal_priming(tmp_path, monkeypatch, sample):
+   # The raw gap/payload/counter below are measured. Earlier intervals are NOT
+-  # in the supplied text; the two 10 ms priming requests are explicit stimuli.
++  # in the supplied text; four 10 ms priming requests are explicit stimuli.
+   shutil.copytree(ROOT/'opendbc_repo', tmp_path/'opendbc_repo')
+   path = Path('opendbc_repo/opendbc/safety/modes/hyundai_hg.h')
+   shutil.copyfile(ROOT/'previous_payload'/path, tmp_path/path)
+@@ -55,14 +55,14 @@
+   old = NativeSafety()
+   for s in (old, new):
+     s.lib.set_timer(1_000_000)
+-    for f in synthetic_inputs(0, speed_kph=0, gear=0, brake=True, driver=sample['driver_counts']):
++    for f in synthetic_inputs(0, speed_kph=0, gear=0, brake=True, driver=1):
+       assert s.lib.safety_rx_hook(s.packet(f.address, f.dat, f.src))
+-    count = sample['previous_accepted_counter']
+-    assert send(s, 1_000_000, count-1)
+-    assert send(s, 1_010_000, count)
++    count = sample['previous_counter']
++    for i in range(4):
++      assert send(s, 1_000_000+i*10_000, count-3+i)
+   outcomes = []
+   for s in (old, new):
+-    s.lib.set_timer(1_010_000 + sample['interval_us'])
++    s.lib.set_timer(1_030_000 + sample['interval_us'])
+     outcomes.append(bool(s.lib.safety_tx_hook(s.packet(0x248, bytes.fromhex(sample['data']), 0))))
+     assert not s.lib.get_controls_allowed()
+   assert outcomes == [False, True]
+@@ -77,16 +77,16 @@
+   assert send(native, 1_008_250, 1)
+   assert native.lib.get_credit() == 250
+   assert send(native, 1_018_250, 2)
+-  assert native.lib.get_credit() == 500
++  assert native.lib.get_credit() == 2250
+   assert send(native, 1_068_250, 3)
+-  assert native.lib.get_credit() == 500
++  assert native.lib.get_credit() == 5000
+ 
+ 
+-@pytest.mark.parametrize('interval,allowed_short', [(7500,1), (7750,2), (7875,4)])
++@pytest.mark.parametrize('interval,allowed_short', [(3000,1), (5500,2), (7500,10), (7750,20), (7875,40)])
+ def test_sustained_fast_stream_exhausts_credit_and_is_rejected(native, interval, allowed_short):
+   assert send(native, 1_000_000)
+-  assert send(native, 1_010_000, 1)
+-  t=1_010_000
++  assert send(native, 1_013_000, 1)
++  t=1_013_000
+   for i in range(allowed_short):
+     t += interval
+     assert send(native, t, i+2)
+@@ -103,11 +103,11 @@
+ 
+ def test_sub_floor_burst_is_blocked_even_with_full_credit(native):
+   assert send(native, 1_000_000)
+-  assert send(native, 1_010_000, 1)
+-  assert native.lib.get_credit() == 500
+-  assert not send(native, 1_017_499, 2)
+-  assert native.lib.get_credit() == 500
+-  assert native.lib.get_last_accepted_time() == 1_010_000
++  assert send(native, 1_013_000, 1)
++  assert native.lib.get_credit() == 5000
++  assert not send(native, 1_015_999, 2)
++  assert native.lib.get_credit() == 5000
++  assert native.lib.get_last_accepted_time() == 1_013_000
+ 
+ 
+ def test_long_gap_and_mode_restart_discard_saved_credit(native):
+@@ -117,7 +117,7 @@
+   assert native.lib.get_credit() == 0
+   assert not send(native, 1_117_876, 3)
+   assert send(native, 1_120_001, 3)
+-  assert native.lib.get_credit() == 500
++  assert native.lib.get_credit() == 2000
+   native.lib.select_hg_for_host_test(384)
+   assert native.lib.get_credit() == 0
+ 
+@@ -127,7 +127,7 @@
+   assert send(native, 1_010_000, 1)
+   native.lib.seed_last_accepted_time(0xFFFFFF00)
+   assert send(native, 0xFFFFFF00+7750, 2)
+-  assert native.lib.get_credit() == 250
++  assert native.lib.get_credit() == 1750
+   # Nearly a full timer wrap means a long gap: zero cancellation permitted,
+   # control disarmed, credit reset, with no unsigned-addition overflow.
+   previous = native.lib.get_last_accepted_time()
+@@ -135,21 +135,21 @@
+   assert native.lib.get_credit() == 0 and not native.lib.get_controls_allowed()
+ 
+ 
+-def test_no_rolling_window_can_exceed_existing_rate_by_more_than_500us(native):
++def test_no_rolling_window_can_exceed_existing_rate_by_more_than_5000us(native):
+   rng=random.Random(7875)
+   now=1_000_000
+   assert send(native, now)
+   accepted=[now]
+   for i in range(12000):
+-    now += rng.choice([1, 2000, 6000, 7499, 7500, 7750, 7875, 7999, 8000, 8250, 8500, 10000])
++    now += rng.choice([1, 2000, 2999, 3000, 5000, 6220, 6875, 7023, 7500, 7750, 7875, 7999, 8000, 10000])
+     if send(native, now, i+1):
+-      assert now-accepted[-1] >= 7500
++      assert now-accepted[-1] >= 3000
+       accepted.append(now)
+       index=len(accepted)-1
+       for n in (1,2,3,10,100,1000):
+         if index >= n:
+-          assert now-accepted[index-n] >= n*8000-500
+-    assert 0 <= native.lib.get_credit() <= 500
++          assert now-accepted[index-n] >= n*8000-5000
++    assert 0 <= native.lib.get_credit() <= 5000
+ 
+ 
+ @pytest.mark.parametrize('fault', ['checksum','counter','rate_up','over_384','inactive_nonzero'])
+@@ -159,7 +159,7 @@
+   s=stack.safety
+   s.ffi.cdef('unsigned int get_reject_reason(void); unsigned int get_credit(void);')
+   h=stack.ci.CS.hg
+-  assert s.lib.get_credit() == 500
++  assert s.lib.get_credit() == 5000
+   torque=h.last_torque
+   raw=int.from_bytes(pack_request(bytes.fromhex('00040004'),torque,True,h.sequence)[:3],'little')
+   if fault=='counter': raw=(raw & ~(15<<14)) | (((h.sequence+2)&15)<<14)
+@@ -172,10 +172,10 @@
+   assert not s.lib.safety_tx_hook(s.packet(0x248,bytes(data),0))
+   assert not s.lib.get_controls_allowed()
+   assert s.lib.get_reject_reason() == ({'counter':4,'rate_up':32,'over_384':32}.get(fault,1))
+-  assert s.lib.get_credit() == 500
++  assert s.lib.get_credit() == 5000
+ 
+ 
+-@pytest.mark.parametrize('condition', [{'brake':True},{'driver':150},{'driver':-150},{'speed_kph':50.9},
++@pytest.mark.parametrize('condition', [{'brake':True},{'driver':150},{'driver':-150},{'speed_kph':29.9},
+                                      {'speed_kph':90.1},{'gear':0},{'door':True},{'belt':True},{'mdps_fault':True}])
+ def test_short_interval_does_not_restore_permission_after_rx_cancel(condition):
+   stack=Stack();arm(stack)
+--- v0.3.4/tests/test_upgrade.py
++++ v0.3.5/tests/test_upgrade.py
+@@ -34,15 +34,15 @@
+     shutil.copyfile(source, target)
+     entries.append(dict(entry, mode=0o644))
+   core.save_json(state_dir / "state.json", {"status": "installed", "root": str(root),
+-    "backup": str(backup), "files": entries, "base_commit": old["base_commit"], "package_version": "0.3.3"})
+-  core.save_json(state_dir / "selection.json", {"build_id": "HG-LATERAL-BETA-0.3.4", "enabled": False})
++    "backup": str(backup), "files": entries, "base_commit": old["base_commit"], "package_version": "0.3.4"})
++  core.save_json(state_dir / "selection.json", {"build_id": "HG-LATERAL-BETA-0.3.5", "enabled": False})
+   monkeypatch.setattr(core, "head", lambda _: old["base_commit"])
+   monkeypatch.setattr(core, "run_smoke", lambda _: "test-only device import substitute")
+   return root, state_dir, old, new
+ 
+ 
+ def assert_previous(root, state_dir, old):
+-  assert json.loads((state_dir / "state.json").read_text())["package_version"] == "0.3.3"
++  assert json.loads((state_dir / "state.json").read_text())["package_version"] == "0.3.4"
+   for e in old["files"]:
+     assert core.sha256(root / e["path"]) == e["after_sha256"]
+ 
+@@ -82,7 +82,7 @@
+   core.require_installed(root, state_dir)
+   after = json.loads((state_dir / "state.json").read_text())
+   assert calls == ["awake_readonly_verified"]
+-  assert after["backup"] == before["backup"] and after["package_version"] == "0.3.4"
++  assert after["backup"] == before["backup"] and after["package_version"] == "0.3.5"
+   assert not json.loads((state_dir / "selection.json").read_text())["enabled"]
+   params = root.parent / "params/d"
+   params.mkdir(parents=True)
+@@ -129,7 +129,7 @@
+     state["files"][0]["after_sha256"] = "wrong"
+     core.save_json(state_dir / "state.json", state)
+   else:
+-    core.save_json(state_dir / "selection.json", {"build_id": "HG-LATERAL-BETA-0.3.4", "enabled": True})
++    core.save_json(state_dir / "selection.json", {"build_id": "HG-LATERAL-BETA-0.3.5", "enabled": True})
+   with pytest.raises(RuntimeError):
+     upgrade.apply(root, state_dir, new, lambda: pytest.fail("Unexpected live check"))
+   assert not (state_dir / "upgrade_backups").exists()
+@@ -177,7 +177,7 @@
+ @pytest.mark.parametrize("failure", [None, "controls", "heartbeat", "power_save", "offroad", "joystick", "wrong_mode", "park", "firmware"])
+ def test_cli_prepare_selects_readonly_only_after_checks(installed_previous, monkeypatch, failure):
+   root, state_dir, old, new = installed_previous
+-  old_selection = {"build_id": "HG-LATERAL-BETA-0.3.3", "enabled": True}
++  old_selection = {"build_id": "HG-LATERAL-BETA-0.3.4", "enabled": True}
+   core.save_json(state_dir / "selection.json", old_selection)
+   old_state = (state_dir / "state.json").read_bytes()
+   params, ps = Params(), panda(safetyModel="hyundaiHgExperimental", safetyParam=384)
+--- v0.3.4/trace_idle.py
++++ v0.3.5/trace_idle.py
+@@ -17,6 +17,9 @@
+   r'HG_TX_REJECT_V(?P<version>1|(?P<v2>2)) ' +
+   r'\s+'.join(k+r'=(?P<'+k+r'>[0-9a-fA-F]{8})' for k in FIELDS) +
+   r'(?(v2)\s+credit=(?P<credit>[0-9a-fA-F]{8}))')
++PACING_PATTERN = re.compile(
++  r'HG_COMMS_PACING_V1 n=(?P<n>[0-9a-fA-F]{8})\s+'
++  r'min=(?P<min>[0-9a-fA-F]{8})\s+max=(?P<max>[0-9a-fA-F]{8})')
+ 
+ 
+ def decode_native(match):
+@@ -55,6 +58,21 @@
+     return rows
+ 
+ 
++class PacingLines:
++  def __init__(self):
++    self.buffer = ''
++
++  def feed(self, text):
++    self.buffer = (self.buffer + text)[-8192:]
++    rows = []
++    while (match := PACING_PATTERN.search(self.buffer)) is not None:
++      rows.append({'kind': 'comms_pacing', 'release_count': int(match['n'], 16),
++                   'minimum_release_interval_us': int(match['min'], 16),
++                   'maximum_release_interval_us': int(match['max'], 16)})
++      self.buffer = self.buffer[match.end():]
++    return rows
++
++
+ def main():
+   parser = argparse.ArgumentParser(description=__doc__)
+   parser.add_argument('--seconds', type=int, default=60, choices=range(10, 181), metavar='10..180')
+@@ -80,15 +98,17 @@
+     raise RuntimeError('Wait for normal car identification to finish.')
+   with car.CarParams.from_bytes(raw) as cp:
+     if cp.carFingerprint != 'HYUNDAI_AZERA_HG_LATERAL_BETA' or cp.passive or cp.dashcamOnly:
+-      raise RuntimeError('Load the v0.3.4 beta session first; this reader does not change selection.')
++      raise RuntimeError('Load the v0.3.5 beta session first; this reader does not change selection.')
+ 
+   sm = messaging.SubMaster(['pandaStates', 'carState', 'selfdriveState'])
+   sockets = {name: messaging.sub_sock(name) for name in ('can', 'sendcan', 'logMessage')}
+-  lines, park = NativeLines(), ParkGate()
++  lines, pacing_lines, park = NativeLines(), PacingLines(), ParkGate()
+   started = None
+   warmup_end = time.monotonic() + 10
+   first_ps = None
+   native = []
++  pacing = []
++  transport_timeouts = 0
+   received = transmitted = rejected = 0
+   observed_controls_allowed = False
+   reason = None
+@@ -134,6 +154,18 @@
+             native.append(row)
+             save(row)
+             print('NATIVE:', json.dumps(row), flush=True)
++          for row in pacing_lines.feed(logged['msg']):
++            row['host_log_mono_time_ns'] = msg.logMonoTime
++            pacing.append(row)
++            save(row)
++            if len(pacing) == 1:
++              print('PACE:', json.dumps(row), flush=True)
++            if row['minimum_release_interval_us'] < 8000:
++              raise RuntimeError('Native communications pacing released below 8000 us.')
++          if 'Transmit buffer full' in logged['msg']:
++            transport_timeouts += 1
++            save({'kind': 'transport_timeout', 'message': logged['msg'], 'time_ns': msg.logMonoTime})
++            raise RuntimeError('USB transmit timed out; no continuation or retransmission by this reader.')
+ 
+         healthy = all(sm.seen[name] and sm.alive[name] and sm.valid[name] for name in sm.services)
+         health_reason = 'Waiting for fresh subscribed states'
+@@ -188,6 +220,8 @@
+       'observed_controls_allowed': observed_controls_allowed, 'can_tx_by_reader': 0,
+       'native_intervals_us': [x['interval_us'] for x in native],
+       'native_reasons': [x['reasons'] for x in native],
++      'comms_pacing_reports': len(pacing), 'transport_timeouts': transport_timeouts,
++      'last_comms_pacing': pacing[-1] if pacing else None,
+     }
+     save(summary)
+     print('SUMMARY:', json.dumps(summary), flush=True)
+--- v0.3.4/upgrade.py
++++ v0.3.5/upgrade.py
+@@ -1,4 +1,4 @@
+-"""Exact v0.3.3 -> v0.3.4 transaction; preserves the original v0.2 backup.
++"""Exact v0.3.4 -> v0.3.5 transaction; preserves the original v0.2 backup.
+ 
+ The CLI first selects read-only and reboots. Writes are permitted only after
+ the live awake/read-only guard passes. No Panda API, actuator or CAN publisher.
+@@ -23,11 +23,11 @@
+   if state.get("status") == "upgrading":
+     raise RuntimeError("An interrupted upgrade exists. Use --recover-upgrade while parked in read-only mode.")
+   if state.get("status") != "installed" or state.get("root") != str(root):
+-    raise RuntimeError("A matching installed v0.3.3 is required for --upgrade.")
++    raise RuntimeError("A matching installed v0.3.4 is required for --upgrade.")
+   recorded = {e["path"]: (e["before_sha256"], e["after_sha256"]) for e in state["files"]}
+   expected = {e["path"]: (e["before_sha256"], e["after_sha256"]) for e in old["files"]}
+   if recorded != expected or len(state["files"]) != len(old["files"]):
+-    raise RuntimeError("Installation record is not the exact v0.3.3 being upgraded.")
++    raise RuntimeError("Installation record is not the exact v0.3.4 being upgraded.")
+   if {e["path"]: e["before_sha256"] for e in new["files"]} != {e["path"]: e["before_sha256"] for e in old["files"]}:
+     raise RuntimeError("Upgrade would change the original rollback contract.")
+   backup = Path(state["backup"])
+@@ -36,7 +36,7 @@
+   for entry in old["files"]:
+     target = core.safe_target(root, entry["path"])
+     if not target.is_file() or core.sha256(target) != entry["after_sha256"]:
+-      raise RuntimeError("Installed v0.3.3 file differs: " + entry["path"])
++      raise RuntimeError("Installed v0.3.4 file differs: " + entry["path"])
+     if entry["before_sha256"] is not None:
+       original = core.safe_target(backup, entry["path"])
+       if not original.is_file() or core.sha256(original) != entry["before_sha256"]:
+@@ -50,7 +50,7 @@
+ 
+ def require_readonly_selection(state_dir):
+   selection = json.loads((state_dir / "selection.json").read_text())
+-  if selection != {"build_id": "HG-LATERAL-BETA-0.3.4", "enabled": False}:
++  if selection != {"build_id": "HG-LATERAL-BETA-0.3.5", "enabled": False}:
+     raise RuntimeError("Use --prepare-upgrade and reboot into read-only before upgrading.")
+ 
+ 
+@@ -86,7 +86,7 @@
+     core.atomic_write(state_dir / "state.json", old_state)
+     raise
+   print(result)
+-  print("UPGRADED: v0.3.4 bounded 500 us timing credit; torque/RX/cancel checks retained; READ_ONLY selected.")
++  print("UPGRADED: v0.3.5 bounded 500 us timing credit; torque/RX/cancel checks retained; READ_ONLY selected.")
+   print("UPGRADE_SNAPSHOT:", snapshot)
+   print("ORIGINAL_BACKUP:", prior["backup"])
+   print("Reboot now to load the new F4 application. Then use --enable while parked/read-only and reboot once more.")
+@@ -120,4 +120,4 @@
+       raise RuntimeError("Unknown changes after interrupted upgrade: " + e["path"])
+   core.rollback(root, snapshot, entries)
+   core.atomic_write(state_dir / "state.json", prior_bytes)
+-  print("RECOVERED: exact v0.3.3 files and state; READ_ONLY remains selected. Reboot before retrying --upgrade.")
++  print("RECOVERED: exact v0.3.4 files and state; READ_ONLY remains selected. Reboot before retrying --upgrade.")

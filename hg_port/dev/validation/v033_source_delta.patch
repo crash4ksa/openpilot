@@ -1,0 +1,186 @@
+--- v0.3.2/opendbc_repo/opendbc/safety/modes/hyundai_hg.h
++++ v0.3.3/opendbc_repo/opendbc/safety/modes/hyundai_hg.h
+@@ -40,6 +40,25 @@
+ static bool hg_shutdown_zero_sent;
+ static uint32_t hg_armed_since;
+ 
++// One bounded diagnostic slot. This records an existing rejection; it never
++// changes its result, sends CAN, or prints inside the TX/RX interrupt handlers.
++// main.c drains the first pending snapshot outside interrupts. Later rejects
++// are counted without replacing the first cause.
++typedef struct {
++  uint32_t number;
++  uint32_t reason;
++  uint32_t now;
++  uint32_t elapsed;
++  uint32_t data;
++  uint32_t previous_counter;
++  uint32_t state;
++  uint32_t bad_rx;
++  uint32_t driver_offset;
++} HGTxTrace;
++static volatile HGTxTrace hg_tx_trace;
++static volatile bool hg_tx_trace_pending;
++static volatile uint32_t hg_tx_trace_count;
++
+ // Bit 13 belongs to the replacement command producer, not the camera template.
+ // MDPS RX quality/fault checks remain unchanged. Other reserved bits still match.
+ #define HG_CAMERA_FLAG13_MASK 0x2000U
+@@ -109,6 +128,34 @@
+           !hg_brake_abs && !hg_brake_engine &&
+           (ABS(hg_driver) < 150) && !relay_malfunction;
+   return ready;
++}
++
++static void hg_trace_rejection(const CANPacket_t *msg, uint32_t now, uint32_t reason) {
++  hg_tx_trace_count += 1U;
++  if (!hg_tx_trace_pending) {
++    uint32_t bad_rx = 0U;
++    for (int i = 0; i < 10; i++) {
++      const RxStatus *s = &hg_rx_checks[i].status;
++      if (!s->msg_seen || !s->valid_checksum || !s->valid_quality_flag ||
++          (s->wrong_counters != 0) || (get_ts_elapsed(now, s->last_timestamp) > hg_deadlines[i])) {
++        bad_rx |= 1U << i;
++      }
++    }
++    hg_tx_trace.number = hg_tx_trace_count;
++    hg_tx_trace.reason = reason;
++    hg_tx_trace.now = now;
++    hg_tx_trace.elapsed = hg_tx_seen ? get_ts_elapsed(now, hg_last_tx) : UINT32_MAX;
++    hg_tx_trace.data = GET_BYTES(msg, 0, 4);
++    hg_tx_trace.previous_counter = (uint32_t)hg_tx_counter;
++    hg_tx_trace.state = (hg_armed ? 1U : 0U) | (controls_allowed ? 2U : 0U) |
++      (hg_last_request ? 4U : 0U) | (hg_brake_engine ? 8U : 0U) |
++      (hg_brake_abs ? 16U : 0U) | (hg_drive ? 32U : 0U) |
++      (hg_body_ok ? 64U : 0U) | ((ABS(hg_driver) >= 150) ? 128U : 0U) |
++      (relay_malfunction ? 256U : 0U);
++    hg_tx_trace.bad_rx = bad_rx;
++    hg_tx_trace.driver_offset = (uint32_t)(hg_driver + 1024);
++    hg_tx_trace_pending = true;
++  }
+ }
+ 
+ static void hg_rx(const CANPacket_t *msg) {
+@@ -166,6 +213,7 @@
+     hg_disarm();
+   }
+   if (msg->addr != 0x248U) {
++    hg_trace_rejection(msg, now, 64U);
+     return false;
+   }
+   const uint32_t raw = GET_BYTES(msg, 0, 3);
+@@ -175,6 +223,7 @@
+   if ((hg_compute_checksum(msg) != hg_get_checksum(msg)) || !hg_rx_checks[8].status.msg_seen ||
+       ((raw & HG_PASSTHROUGH_MASK) != hg_camera_reserved) || ((raw & HG_CAMERA_FLAG13_MASK) != 0U) ||
+       (!request && (torque != 0))) {
++    hg_trace_rejection(msg, now, 1U);
+     hg_disarm();
+     return false;
+   }
+@@ -183,6 +232,9 @@
+     // Permit a valid inactive zero frame to recover the transmitter's counter
+     // after a rejected command. Never resynchronize a nonzero/active request.
+     if ((elapsed < 8000U) || ((sequence != ((hg_tx_counter + 1) & 15)) && (request || (torque != 0)))) {
++      const uint32_t reason = ((elapsed < 8000U) ? 2U : 0U) |
++        (((sequence != ((hg_tx_counter + 1) & 15)) && (request || (torque != 0))) ? 4U : 0U);
++      hg_trace_rejection(msg, now, reason);
+       hg_disarm();
+       return false;
+     }
+@@ -197,10 +249,12 @@
+     hg_disarm();
+   }
+   if ((torque != 0) && (!enabled || !hg_last_request)) {
++    hg_trace_rejection(msg, now, 8U);
+     hg_disarm();
+     return false;
+   }
+   if (request && !enabled && !((torque == 0) && hg_last_request && !hg_shutdown_zero_sent)) {
++    hg_trace_rejection(msg, now, 16U);
+     hg_disarm();
+     return false;
+   }
+@@ -212,6 +266,7 @@
+   // Zero requests must remain available for cancellation, including bad inputs.
+   if (torque != 0) {
+     if (steer_torque_cmd_checks(torque, request, limits)) {
++      hg_trace_rejection(msg, now, 32U);
+       hg_disarm();
+       return false;
+     }
+@@ -245,6 +300,8 @@
+   hg_last_request = false;
+   hg_shutdown_zero_sent = false;
+   hg_armed_since = 0U;
++  hg_tx_trace_pending = false;
++  hg_tx_trace_count = 0U;
+   if (param != 384U) {
+     return (safety_config){NULL, 0, NULL, 0, true};
+   }
+--- v0.3.2/opendbc_repo/opendbc/car/hyundai_hg/selection.py
++++ v0.3.3/opendbc_repo/opendbc/car/hyundai_hg/selection.py
+@@ -2,7 +2,7 @@
+ import json
+ from pathlib import Path
+ 
+-BUILD_ID = "HG-LATERAL-BETA-0.3.2"
++BUILD_ID = "HG-LATERAL-BETA-0.3.3"
+ 
+ def selection_path():
+   # /data/openpilot/opendbc_repo/opendbc/car/hyundai_hg -> /data
+--- v0.3.2/panda/board/main.c
++++ v0.3.3/panda/board/main.c
+@@ -36,6 +36,34 @@
+   char rcv;
+   while (get_char(ring, &rcv)) {
+     (void)put_char(ring, rcv);  // misra-c2012-17.7: cast to void is ok: debug function
++  }
++}
++
++// Drain HG's single diagnostic slot from the main loop, not a CAN/SPI IRQ.
++// The short critical section only copies fixed-size RAM. Printing occurs after
++// interrupts are restored, using the normal pandad serial-log channel.
++static void hg_flush_tx_trace(void) {
++  HGTxTrace record;
++  bool pending;
++  uint32_t total;
++  ENTER_CRITICAL();
++  pending = hg_tx_trace_pending;
++  record = hg_tx_trace;
++  total = hg_tx_trace_count;
++  hg_tx_trace_pending = false;
++  EXIT_CRITICAL();
++  if (pending) {
++    print("HG_TX_REJECT_V1 n="); puth(record.number);
++    print(" r="); puth(record.reason);
++    print(" us="); puth(record.now);
++    print(" dt="); puth(record.elapsed);
++    print(" data="); puth(record.data);
++    print(" prev="); puth(record.previous_counter);
++    print(" st="); puth(record.state);
++    print(" rx="); puth(record.bad_rx);
++    print(" drv="); puth(record.driver_offset);
++    print(" total="); puth(total);
++    print("\n");
+   }
+ }
+ 
+@@ -344,6 +372,7 @@
+ 
+   // LED should keep on blinking all the time
+   while (true) {
++    hg_flush_tx_trace();
+     if (power_save_status == POWER_SAVE_STATUS_DISABLED) {
+       #ifdef DEBUG_FAULTS
+       if (fault_status == FAULT_STATUS_NONE) {
+--- v0.3.2/panda/SConscript
++++ v0.3.3/panda/SConscript
+@@ -3,7 +3,7 @@
+ import subprocess
+ 
+ PREFIX = "arm-none-eabi-"
+-BUILDER = "HG-BETA384-v0.3.1"
++BUILDER = "HG-BETA384-v0.3.3"
+ 
+ common_flags = []
+ 

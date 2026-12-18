@@ -1,0 +1,5 @@
+......................                                                   [100%]
+22 passed in 8.81s
+Temporary fault occurred: 0x1
+Temporary fault occurred: 0x1
+Temporary fault occurred: 0x1

@@ -1,0 +1,408 @@
+--- v0.3.6/opendbc_repo/opendbc/car/hyundai_hg/carcontroller.py
++++ v0.3.7/opendbc_repo/opendbc/car/hyundai_hg/carcontroller.py
+@@ -5,6 +5,7 @@
+ from opendbc.car.interfaces import CarControllerBase
+ from opendbc.car.can_definitions import CanData
+ from opendbc.car.hyundai_hg.beta_config import BETA_CAR, STEER_MAX, TORQUE_SIGN
++from opendbc.car.hyundai_hg.values import CAMERA_BUS, MDPS_BUS
+ 
+ 
+ class CarController(CarControllerBase):
+@@ -30,6 +31,7 @@
+     applied.torqueOutputCan = float(CS.hg.last_torque)
+     self.debug = {
+       "mode": "lateral_beta", "time_ns": now_nanos,
++      "camera_bus": CAMERA_BUS, "mdps_bus": MDPS_BUS,
+       "controls_enabled": bool(CC.enabled), "lateral_active": bool(CC.latActive),
+       "requested_normalized": requested if finite else None,
+       "requested_counts": target, "applied_counts": CS.hg.last_torque,
+@@ -39,8 +41,8 @@
+       "panda_tx_rejections_seen": CS.hg.panda_tx_rejections_seen,
+       "last_panda_tx_rejected_us": CS.hg.last_panda_tx_rejected_us,
+       "last_panda_tx_rejected_data": CS.hg.last_panda_tx_rejected_data,
+-      "camera_flag13": bool(int.from_bytes(CS.hg.samples[(2, 0x248)][1][:3], "little") & (1 << 13))
+-                       if (2, 0x248) in CS.hg.samples else None,
++      "camera_flag13": bool(int.from_bytes(CS.hg.samples[(CAMERA_BUS, 0x248)][1][:3], "little") & (1 << 13))
++                       if (CAMERA_BUS, 0x248) in CS.hg.samples else None,
+       "output_flag13": bool(int.from_bytes(frames[-1].data[:3], "little") & (1 << 13)) if frames else None,
+     }
+     return applied, [CanData(f.address, f.data, f.bus) for f in frames]
+--- v0.3.6/opendbc_repo/opendbc/car/hyundai_hg/fingerprint.py
++++ v0.3.7/opendbc_repo/opendbc/car/hyundai_hg/fingerprint.py
+@@ -19,9 +19,10 @@
+           finger[frame.src][frame.address] = len(frame.dat)
+ 
+   main_bus = matching_bus(finger, CORE_SIGNATURE)
+-  candidate = CAR.HYUNDAI_AZERA_HG_READ_ONLY if main_bus is not None else "MOCK"
+-  intercepted = (all(finger[0].get(a) == n for a, n in (CORE_SIGNATURE | BODY_SIGNATURE).items()) and
+-                 all(finger[2].get(a) == n for a, n in CAMERA_SIGNATURE.items()))
++  split = (all(finger[0].get(a) == n for a, n in ({0x4B0: 8, 0x329: 8, 0x59B: 8} | BODY_SIGNATURE).items()) and
++           finger[2].get(0x250) == 4 and any(finger[b].get(0x2B0) == 5 for b in (0, 2)))
++  candidate = CAR.HYUNDAI_AZERA_HG_READ_ONLY if main_bus is not None or split else "MOCK"
++  intercepted = split and all(finger[1].get(a) == n for a, n in CAMERA_SIGNATURE.items())
+   if candidate != "MOCK" and intercepted and beta_selected():
+     candidate = CAR.HYUNDAI_AZERA_HG_LATERAL_BETA
+   carlog.warning("Azera HG passive discovery: candidate=%s main_bus=%s; no diagnostic TX", candidate, main_bus)
+--- v0.3.6/opendbc_repo/opendbc/car/hyundai_hg/hg_controller.py
++++ v0.3.7/opendbc_repo/opendbc/car/hyundai_hg/hg_controller.py
+@@ -7,6 +7,7 @@
+ from dataclasses import dataclass
+ import math
+ from opendbc.car.hyundai_hg import beta_config as cfg
++from opendbc.car.hyundai_hg.values import CAMERA_BUS, MDPS_BUS
+ 
+ 
+ MAX_TORQUE = cfg.STEER_MAX
+@@ -43,7 +44,7 @@
+   (0, 0x4B0): (8, 100_000), (0, 0x329): (8, 150_000),
+   (0, 0x430): (8, 150_000), (0, 0x59B): (8, 300_000),
+   (0, 0x690): (8, 300_000), (0, 0x050): (4, 600_000),
+-  (2, 0x248): (4, 100_000), (2, 0x508): (5, 300_000),
++  (CAMERA_BUS, 0x248): (4, 100_000), (CAMERA_BUS, 0x508): (5, 300_000),
+ }
+ 
+ 
+@@ -90,7 +91,7 @@
+ class Frame:
+   address: int
+   data: bytes
+-  bus: int = 0
++  bus: int = MDPS_BUS
+ 
+ 
+ class Controller:
+@@ -126,7 +127,7 @@
+     self.last_panda_tx_rejected_data = None
+ 
+   def panda_tx_rejected(self, data, now_us):
+-    # Source 192 is Panda's rejected-TX echo for bus 0. Cancel immediately;
++    # Source 194 is Panda's rejected-TX echo for physical MDPS bus 2. Cancel immediately;
+     # otherwise the old host kept requesting torque until MDPS timed out.
+     if len(data) != 4:
+       return
+@@ -252,7 +253,7 @@
+       self.driver_resume_at = None
+     if active and not self.last_active:
+       self.active_since = now_us
+-    template = self.samples.get((2, 0x248))
++    template = self.samples.get((CAMERA_BUS, 0x248))
+     if template is None:
+       self.last_torque = 0
+       self.last_active = False
+--- v0.3.6/opendbc_repo/opendbc/car/hyundai_hg/interface.py
++++ v0.3.7/opendbc_repo/opendbc/car/hyundai_hg/interface.py
+@@ -2,13 +2,18 @@
+ from opendbc.car.interfaces import CarInterfaceBase
+ from opendbc.car.hyundai_hg.carcontroller import CarController
+ from opendbc.car.hyundai_hg.carstate import CarState
+-from opendbc.car.hyundai_hg.values import encode_buses
++from opendbc.car.hyundai_hg.values import encode_buses, HGRxRouter, CAMERA_BUS, MDPS_BUS
++from opendbc.car.can_definitions import CanData
+ from opendbc.car.hyundai_hg import beta_config as cfg
+ 
+ 
+ class CarInterface(CarInterfaceBase):
+   CarState = CarState
+   CarController = CarController
++
++  def __init__(self, CP, CP_SP):
++    super().__init__(CP, CP_SP)
++    self.hg_rx_router = HGRxRouter()
+ 
+   @staticmethod
+   def _get_params(ret, candidate, fingerprint, car_fw, alpha_long, is_release, docs):
+@@ -33,7 +38,7 @@
+     ret.lateralTuning.pid.kiV = [0.]
+     ret.lateralTuning.pid.kf = 0.
+     if candidate == cfg.BETA_CAR:
+-      ret.flags = 2 << 4  # main=0, body=0, camera=2 after interception
++      ret.flags = CAMERA_BUS << 4  # car=0, camera=1; isolated MDPS=2 is routed internally
+       ret.dashcamOnly = False
+       ret.passive = False
+       ret.minSteerSpeed = cfg.MIN_ACTIVE_SPEED_KPH / 3.6
+@@ -53,11 +58,18 @@
+   def update(self, can_packets):
+     if self.CP.carFingerprint == cfg.BETA_CAR:
+       rejected = []
++      routed_packets = []
+       for timestamp, frames in can_packets:
++        routed = []
+         for address, data, bus in frames:
+-          if address == 0x248 and bus == 192:
++          if address == 0x248 and bus == 192 + MDPS_BUS:
+             rejected.append((data, timestamp // 1000))
+-          self.CS.hg.feed(address, data, bus, timestamp // 1000)
++          logical_bus = self.hg_rx_router.source(address, bus, timestamp // 1000, self.CS.hg.armed)
++          if logical_bus is not None:
++            self.CS.hg.feed(address, data, logical_bus, timestamp // 1000)
++            routed.append(CanData(address, data, logical_bus))
++        routed_packets.append((timestamp, routed))
++      can_packets = routed_packets
+       # Rejection dominates all input in this batch, including a button edge.
+       # A new physical press in a later batch is required to re-arm.
+       for data, timestamp_us in rejected:
+--- v0.3.6/opendbc_repo/opendbc/car/hyundai_hg/selection.py
++++ v0.3.7/opendbc_repo/opendbc/car/hyundai_hg/selection.py
+@@ -2,7 +2,7 @@
+ import json
+ from pathlib import Path
+ 
+-BUILD_ID = "HG-LATERAL-BETA-0.3.6"
++BUILD_ID = "HG-LATERAL-BETA-0.3.7"
+ 
+ def selection_path():
+   # /data/openpilot/opendbc_repo/opendbc/car/hyundai_hg -> /data
+--- v0.3.6/opendbc_repo/opendbc/car/hyundai_hg/values.py
++++ v0.3.7/opendbc_repo/opendbc/car/hyundai_hg/values.py
+@@ -29,6 +29,42 @@
+ CAMERA_SIGNATURE = {0x248: 4, 0x508: 5}
+ PHYSICAL_BUSES = (0, 1, 2)
+ 
++# Physical wiring for v0.3.7. The harness relay joins CAR and MDPS when
++# released; CAMERA has no relay. Raw logs always retain these physical buses.
++CAR_BUS, CAMERA_BUS, MDPS_BUS = 0, 1, 2
++MDPS_MESSAGES = frozenset((0x165, 0x250, 0x5E4))
++CAMERA_MESSAGES = frozenset((0x248, 0x508, 0x3A0, 0x53E))
++
++
++class HGRxRouter:
++  """Present isolated MDPS feedback to the existing logical powertrain parser.
++
++  This does not transmit or modify raw CAN logs. SAS 0x2B0 may be a separate
++  ECU on CAR or travel with MDPS; select one physical source, never blend two
++  sources/counters. Source changes require expiry and an unarmed controller.
++  """
++  def __init__(self):
++    self.angle_bus = None
++    self.angle_time_us = None
++
++  def source(self, address, bus, now_us, armed=False):
++    if bus not in PHYSICAL_BUSES:
++      return None
++    if address == 0x2B0:
++      if bus not in (CAR_BUS, MDPS_BUS):
++        return None
++      if self.angle_bus != bus:
++        if self.angle_bus is not None and (armed or now_us - self.angle_time_us <= 100_000):
++          return None
++        self.angle_bus = bus
++      self.angle_time_us = now_us
++      return CAR_BUS
++    if address in MDPS_MESSAGES:
++      return CAR_BUS if bus == MDPS_BUS else None
++    if address in CAMERA_MESSAGES:
++      return CAMERA_BUS if bus == CAMERA_BUS else None
++    return CAR_BUS if bus == CAR_BUS else None
++
+ 
+ def matching_bus(fingerprint, signature, fallback=None):
+   for bus in PHYSICAL_BUSES:
+--- v0.3.6/opendbc_repo/opendbc/safety/modes/hyundai_hg.h
++++ v0.3.7/opendbc_repo/opendbc/safety/modes/hyundai_hg.h
+@@ -5,22 +5,22 @@
+ #include "opendbc/safety/safety_declarations.h"
+ 
+ static RxCheck hg_rx_checks[] = {
+-  {.msg = {{0x250, 0, 4, 100U, .max_counter = 15U}, {0}, {0}}},
+-  {.msg = {{0x2B0, 0, 5, 100U, .max_counter = 15U}, {0}, {0}}},
++  {.msg = {{0x250, 2, 4, 100U, .max_counter = 15U}, {0}, {0}}},
++  {.msg = {{0x2B0, 0, 5, 100U, .max_counter = 15U}, {0x2B0, 2, 5, 100U, .max_counter = 15U}, {0}}},
+   {.msg = {{0x4B0, 0, 8, 100U, .ignore_checksum = true, .ignore_counter = true, .ignore_quality_flag = true}, {0}, {0}}},
+   {.msg = {{0x329, 0, 8, 100U, .ignore_checksum = true, .ignore_counter = true}, {0}, {0}}},
+   {.msg = {{0x430, 0, 8, 50U, .ignore_checksum = true, .ignore_counter = true, .ignore_quality_flag = true}, {0}, {0}}},
+   {.msg = {{0x59B, 0, 8, 20U, .ignore_checksum = true, .ignore_counter = true, .ignore_quality_flag = true}, {0}, {0}}},
+   {.msg = {{0x690, 0, 8, 10U, .ignore_checksum = true, .ignore_counter = true, .ignore_quality_flag = true}, {0}, {0}}},
+   {.msg = {{0x050, 0, 4, 5U, .ignore_checksum = true, .ignore_counter = true, .ignore_quality_flag = true}, {0}, {0}}},
+-  {.msg = {{0x248, 2, 4, 100U, .max_counter = 15U, .ignore_quality_flag = true}, {0}, {0}}},
+-  {.msg = {{0x508, 2, 5, 10U, .ignore_checksum = true, .ignore_counter = true, .ignore_quality_flag = true}, {0}, {0}}},
++  {.msg = {{0x248, 1, 4, 100U, .max_counter = 15U, .ignore_quality_flag = true}, {0}, {0}}},
++  {.msg = {{0x508, 1, 5, 10U, .ignore_checksum = true, .ignore_counter = true, .ignore_quality_flag = true}, {0}, {0}}},
+ };
+ 
+ static const uint32_t hg_deadlines[] = {100000U, 100000U, 100000U, 150000U, 150000U,
+                                       300000U, 300000U, 600000U, 100000U, 300000U};
+ static const CanMsg hg_tx_msgs[] = {
+-  {0x248, 0, 4, .check_relay = true},
++  {0x248, 2, 4, .check_relay = true},
+ };
+ 
+ static bool hg_armed;
+@@ -180,7 +180,7 @@
+ }
+ 
+ static void hg_rx(const CANPacket_t *msg) {
+-  if (msg->bus == 0U) {
++  if (msg->bus == 2U) {
+     if (msg->addr == 0x250U) {
+       hg_driver = (int)(GET_BYTES(msg, 0, 2) & 0x7FFU) - 1024;
+       update_sample(&torque_driver, hg_driver);
+@@ -207,7 +207,9 @@
+           }
+         }
+       }
+-    } else if (msg->addr == 0x4B0U) {
++    }
++  } else if (msg->bus == 0U) {
++    if (msg->addr == 0x4B0U) {
+       hg_min_wheel_speed = 0x3FFFU;
+       hg_max_wheel_speed = 0U;
+       for (int i = 0; i < 8; i += 2) {
+@@ -243,7 +245,7 @@
+       }
+       hg_brake_disagrees = disagree;
+     }
+-  } else if (msg->bus == 2U) {
++  } else if (msg->bus == 1U) {
+     if (msg->addr == 0x248U) {
+       hg_camera_reserved = GET_BYTES(msg, 0, 3) & HG_PASSTHROUGH_MASK;
+     } else {
+--- v0.3.6/opendbc_repo/opendbc/safety/safety.h
++++ v0.3.7/opendbc_repo/opendbc/safety/safety.h
+@@ -191,6 +191,19 @@
+ bool safety_rx_hook(const CANPacket_t *msg) {
+   bool controls_allowed_prev = controls_allowed;
+ 
++  // The HG angle sensor may be on CAR or the isolated MDPS branch. Discard
++  // an expired startup choice only while disarmed; normal checksum, counter,
++  // quality and freshness checks then run on the newly selected source.
++  if ((current_safety_mode == SAFETY_HYUNDAI_HG) && (current_safety_param == 384U) &&
++      !hg_armed && (msg->addr == 0x2B0U) && (GET_LEN(msg) == 5U) &&
++      ((msg->bus == 0U) || (msg->bus == 2U))) {
++    RxCheck *angle = &hg_rx_checks[1];
++    if (angle->status.msg_seen && (angle->msg[angle->status.index].bus != msg->bus) &&
++        (get_ts_elapsed(microsecond_timer_get(), angle->status.last_timestamp) > 100000U)) {
++      angle->status = (RxStatus){0};
++    }
++  }
++
+   bool valid = rx_msg_safety_check(msg, &current_safety_config, current_hooks);
+   bool whitelisted = get_addr_check_index(msg, current_safety_config.rx_checks, current_safety_config.rx_checks_len) != -1;
+   if (valid && whitelisted) {
+@@ -209,6 +222,13 @@
+     if (m->check_relay) {
+       stock_ecu_check((m->addr == addr) && (m->bus == msg->bus));
+     }
++  }
++
++  // A closed/stuck relay would leak MDPS feedback onto CAR and wheel speeds
++  // onto the isolated MDPS receive port. TX acknowledgements are not RX.
++  if ((current_safety_mode == SAFETY_HYUNDAI_HG) && (current_safety_param == 384U)) {
++    stock_ecu_check(((msg->addr == 0x250U) && (msg->bus == 0U)) ||
++                    ((msg->addr == 0x4B0U) && (msg->bus == 2U)));
+   }
+ 
+   // reset mismatches on rising edge of controls_allowed to avoid rare race condition
+@@ -280,6 +300,43 @@
+   }
+ 
+   return blocked ? -1 : destination_bus;
++}
++
++// Destination bitmask for the HG three-port gateway. Keep the legacy hook's
++// single-destination API unchanged for all other platforms. Both hardware RX
++// drivers use this function; it is never called for host TX or returned echoes.
++uint8_t safety_fwd_bus_mask(int bus_num, int addr) {
++  if (current_safety_mode != SAFETY_HYUNDAI_HG) {
++    const int destination = safety_fwd_hook(bus_num, addr);
++    return (destination < 0) ? 0U : (uint8_t)(1U << (unsigned int)destination);
++  }
++  if ((current_safety_param != 384U) || relay_malfunction || current_safety_config.disable_forwarding) {
++    return 0U;
++  }
++  // A stock torque command must never reach MDPS from any receive port.
++  // The only replacement is the bounded host 0x248 TX hook on CAN2.
++  if ((addr == 0x248) || (addr == 0x340) || (addr == 0x390) || (addr == 0x164)) {
++    return 0U;
++  }
++  if (bus_num == 0) {
++    // These IDs belong to the physically isolated MDPS/camera. Reject their
++    // appearance on the car branch instead of creating a forwarding loop.
++    if ((addr == 0x250) || (addr == 0x165) || (addr == 0x5E4) ||
++        (addr == 0x508) || (addr == 0x3A0) || (addr == 0x53E)) {
++      return 0U;
++    }
++    return (1U << 1) | (1U << 2);  // car -> camera + MDPS, unchanged real speed
++  }
++  if (bus_num == 2) {
++    if ((addr == 0x4B0) || (addr == 0x508) || (addr == 0x3A0) || (addr == 0x53E)) {
++      return 0U;
++    }
++    return (1U << 0) | (1U << 1);  // MDPS -> car + camera, including diagnostics
++  }
++  if ((bus_num == 1) && ((addr == 0x508) || (addr == 0x3A0) || (addr == 0x53E))) {
++    return (1U << 0) | (1U << 2);  // known camera status only; never its torque
++  }
++  return 0U;
+ }
+ 
+ // Given a CRC-8 poly, generate a static lookup table to use with a fast CRC-8
+--- v0.3.6/panda/board/drivers/bxcan.h
++++ v0.3.7/panda/board/drivers/bxcan.h
+@@ -157,8 +157,11 @@
+     can_set_checksum(&to_push);
+ 
+     // forwarding (panda only)
+-    int bus_fwd_num = safety_fwd_hook(bus_number, to_push.addr);
+-    if (bus_fwd_num != -1) {
++    const uint8_t forward_mask = safety_fwd_bus_mask(bus_number, to_push.addr);
++    for (uint8_t bus_fwd_num = 0U; bus_fwd_num < 3U; bus_fwd_num++) {
++      if ((forward_mask & (1U << bus_fwd_num)) == 0U) {
++        continue;
++      }
+       CANPacket_t to_send;
+ 
+       to_send.fd = 0U;
+@@ -166,7 +169,7 @@
+       to_send.rejected = 0U;
+       to_send.extended = to_push.extended; // TXRQ
+       to_send.addr = to_push.addr;
+-      to_send.bus = to_push.bus;
++      to_send.bus = (current_safety_mode == SAFETY_HYUNDAI_HG) ? bus_fwd_num : to_push.bus;
+       to_send.data_len_code = to_push.data_len_code;
+       (void)memcpy(to_send.data, to_push.data, dlc_to_len[to_push.data_len_code]);
+       can_set_checksum(&to_send);
+--- v0.3.6/panda/board/drivers/fdcan.h
++++ v0.3.7/panda/board/drivers/fdcan.h
+@@ -199,11 +199,17 @@
+     can_set_checksum(&to_push);
+ 
+     // forwarding (panda only)
+-    int bus_fwd_num = safety_fwd_hook(bus_number, to_push.addr);
+-    if (bus_fwd_num < 0) {
+-      bus_fwd_num = bus_config[can_number].forwarding_bus;
+-    }
+-    if (bus_fwd_num != -1) {
++    uint8_t forward_mask = safety_fwd_bus_mask(bus_number, to_push.addr);
++    if ((forward_mask == 0U) && (current_safety_mode != SAFETY_HYUNDAI_HG)) {
++      const int configured_forward = bus_config[can_number].forwarding_bus;
++      if (configured_forward >= 0) {
++        forward_mask = (uint8_t)(1U << (unsigned int)configured_forward);
++      }
++    }
++    for (uint8_t bus_fwd_num = 0U; bus_fwd_num < 3U; bus_fwd_num++) {
++      if ((forward_mask & (1U << bus_fwd_num)) == 0U) {
++        continue;
++      }
+       CANPacket_t to_send;
+ 
+       to_send.fd = to_push.fd;
+@@ -211,7 +217,7 @@
+       to_send.rejected = 0U;
+       to_send.extended = to_push.extended;
+       to_send.addr = to_push.addr;
+-      to_send.bus = to_push.bus;
++      to_send.bus = (current_safety_mode == SAFETY_HYUNDAI_HG) ? bus_fwd_num : to_push.bus;
+       to_send.data_len_code = to_push.data_len_code;
+       (void)memcpy(to_send.data, to_push.data, dlc_to_len[to_push.data_len_code]);
+       can_set_checksum(&to_send);
+--- v0.3.6/panda/SConscript
++++ v0.3.7/panda/SConscript
+@@ -3,7 +3,7 @@
+ import subprocess
+ 
+ PREFIX = "arm-none-eabi-"
+-BUILDER = "HG-BETA384-v0.3.6"
++BUILDER = "HG-BETA384-v0.3.7"
+ 
+ common_flags = []
+ 

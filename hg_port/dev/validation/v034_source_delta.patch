@@ -1,0 +1,173 @@
+--- v0.3.3/opendbc_repo/opendbc/safety/modes/hyundai_hg.h
++++ v0.3.4/opendbc_repo/opendbc/safety/modes/hyundai_hg.h
+@@ -40,6 +40,17 @@
+ static bool hg_shutdown_zero_sent;
+ static uint32_t hg_armed_since;
+ 
++// Keep the prior sustained-rate ceiling (one accepted frame per 8000 us),
++// allowing at most 500 us of saved timing credit to absorb transport jitter.
++// The measured v0.3.3 rejections were 7875 and 7750 us. Credit is earned only
++// by accepted intervals longer than 8000 us, never accumulates above 500 us,
++// and is spent on shorter intervals. No interval below 7500 us is accepted.
++// For any N accepted intervals: sum(elapsed) >= N*8000 - 500 us.
++#define HG_TX_PERIOD_US 8000U
++#define HG_TX_JITTER_US 500U
++#define HG_TX_FLOOR_US (HG_TX_PERIOD_US - HG_TX_JITTER_US)
++static uint32_t hg_tx_credit_us;
++
+ // One bounded diagnostic slot. This records an existing rejection; it never
+ // changes its result, sends CAN, or prints inside the TX/RX interrupt handlers.
+ // main.c drains the first pending snapshot outside interrupts. Later rejects
+@@ -54,6 +65,7 @@
+   uint32_t state;
+   uint32_t bad_rx;
+   uint32_t driver_offset;
++  uint32_t credit_us;
+ } HGTxTrace;
+ static volatile HGTxTrace hg_tx_trace;
+ static volatile bool hg_tx_trace_pending;
+@@ -154,6 +166,7 @@
+       (relay_malfunction ? 256U : 0U);
+     hg_tx_trace.bad_rx = bad_rx;
+     hg_tx_trace.driver_offset = (uint32_t)(hg_driver + 1024);
++    hg_tx_trace.credit_us = hg_tx_credit_us;
+     hg_tx_trace_pending = true;
+   }
+ }
+@@ -227,12 +240,16 @@
+     hg_disarm();
+     return false;
+   }
++  uint32_t next_credit_us = 0U;
+   if (hg_tx_seen) {
+     const uint32_t elapsed = get_ts_elapsed(now, hg_last_tx);
++    // Clamp before addition to avoid overflow after a long idle/timer wrap.
++    const uint32_t available_us = MIN(elapsed, HG_TX_PERIOD_US + HG_TX_JITTER_US) + hg_tx_credit_us;
++    const bool timing_invalid = (elapsed < HG_TX_FLOOR_US) || (available_us < HG_TX_PERIOD_US);
+     // Permit a valid inactive zero frame to recover the transmitter's counter
+     // after a rejected command. Never resynchronize a nonzero/active request.
+-    if ((elapsed < 8000U) || ((sequence != ((hg_tx_counter + 1) & 15)) && (request || (torque != 0)))) {
+-      const uint32_t reason = ((elapsed < 8000U) ? 2U : 0U) |
++    if (timing_invalid || ((sequence != ((hg_tx_counter + 1) & 15)) && (request || (torque != 0)))) {
++      const uint32_t reason = (timing_invalid ? 2U : 0U) |
+         (((sequence != ((hg_tx_counter + 1) & 15)) && (request || (torque != 0))) ? 4U : 0U);
+       hg_trace_rejection(msg, now, reason);
+       hg_disarm();
+@@ -240,6 +257,8 @@
+     }
+     if (elapsed > 100000U) {
+       hg_disarm();
++    } else {
++      next_credit_us = MIN(HG_TX_JITTER_US, available_us - HG_TX_PERIOD_US);
+     }
+   }
+   const bool enabled = hg_armed && controls_allowed && hg_ready();
+@@ -280,6 +299,7 @@
+   hg_tx_seen = true;
+   hg_last_tx = now;
+   hg_tx_counter = sequence;
++  hg_tx_credit_us = next_credit_us;
+   return true;
+ }
+ 
+@@ -300,6 +320,7 @@
+   hg_last_request = false;
+   hg_shutdown_zero_sent = false;
+   hg_armed_since = 0U;
++  hg_tx_credit_us = 0U;
+   hg_tx_trace_pending = false;
+   hg_tx_trace_count = 0U;
+   if (param != 384U) {
+--- v0.3.3/opendbc_repo/opendbc/car/hyundai_hg/selection.py
++++ v0.3.4/opendbc_repo/opendbc/car/hyundai_hg/selection.py
+@@ -2,7 +2,7 @@
+ import json
+ from pathlib import Path
+ 
+-BUILD_ID = "HG-LATERAL-BETA-0.3.3"
++BUILD_ID = "HG-LATERAL-BETA-0.3.4"
+ 
+ def selection_path():
+   # /data/openpilot/opendbc_repo/opendbc/car/hyundai_hg -> /data
+--- v0.3.3/panda/board/main.c
++++ v0.3.4/panda/board/main.c
+@@ -53,7 +53,7 @@
+   hg_tx_trace_pending = false;
+   EXIT_CRITICAL();
+   if (pending) {
+-    print("HG_TX_REJECT_V1 n="); puth(record.number);
++    print("HG_TX_REJECT_V2 n="); puth(record.number);
+     print(" r="); puth(record.reason);
+     print(" us="); puth(record.now);
+     print(" dt="); puth(record.elapsed);
+@@ -63,6 +63,7 @@
+     print(" rx="); puth(record.bad_rx);
+     print(" drv="); puth(record.driver_offset);
+     print(" total="); puth(total);
++    print(" credit="); puth(record.credit_us);
+     print("\n");
+   }
+ }
+--- v0.3.3/panda/SConscript
++++ v0.3.4/panda/SConscript
+@@ -3,7 +3,7 @@
+ import subprocess
+ 
+ PREFIX = "arm-none-eabi-"
+-BUILDER = "HG-BETA384-v0.3.3"
++BUILDER = "HG-BETA384-v0.3.4"
+ 
+ common_flags = []
+ 
+--- v0.3.3/trace_idle.py
++++ v0.3.4/trace_idle.py
+@@ -9,18 +9,27 @@
+ import time
+ 
+ FIELDS = ('n', 'r', 'us', 'dt', 'data', 'prev', 'st', 'rx', 'drv', 'total')
+-REASONS = {1: 'format_or_template', 2: 'interval_below_8000us', 4: 'counter',
++REASONS = {1: 'format_or_template', 2: 'tx_interval_or_budget', 4: 'counter',
+            8: 'nonzero_without_permission', 16: 'active_without_permission',
+            32: 'torque_limits', 64: 'address'}
+-PATTERN = re.compile(r'HG_TX_REJECT_V1 ' + r'\s+'.join(k+r'=([0-9a-fA-F]{8})' for k in FIELDS))
++# V2 requires its credit field before a fragmented line can be consumed.
++PATTERN = re.compile(
++  r'HG_TX_REJECT_V(?P<version>1|(?P<v2>2)) ' +
++  r'\s+'.join(k+r'=(?P<'+k+r'>[0-9a-fA-F]{8})' for k in FIELDS) +
++  r'(?(v2)\s+credit=(?P<credit>[0-9a-fA-F]{8}))')
+ 
+ 
+ def decode_native(match):
+-  raw = dict(zip(FIELDS, (int(x, 16) for x in match.groups())))
++  version = int(match.group('version'))
++  raw = {k: int(match.group(k), 16) for k in FIELDS}
++  reasons = dict(REASONS)
++  if version == 1:
++    reasons[2] = 'interval_below_8000us'
++  credit = match.group('credit')
+   data = raw['data'].to_bytes(4, 'little')
+   return {
+-    'kind': 'native_rejection', 'number': raw['n'], 'total_at_flush': raw['total'],
+-    'reason_bits': raw['r'], 'reasons': [name for bit, name in REASONS.items() if raw['r'] & bit],
++    'kind': 'native_rejection', 'trace_revision': version, 'number': raw['n'], 'total_at_flush': raw['total'],
++    'reason_bits': raw['r'], 'reasons': [name for bit, name in reasons.items() if raw['r'] & bit],
+     'native_time_us': raw['us'], 'interval_us': None if raw['dt'] == 0xFFFFFFFF else raw['dt'],
+     'data': data.hex(), 'torque_counts': (raw['data'] & 2047) - 1024,
+     'request_active': bool(raw['data'] & 4096), 'counter': (raw['data'] >> 14) & 15,
+@@ -29,6 +38,7 @@
+     'engine_brake': bool(raw['st'] & 8), 'abs_brake': bool(raw['st'] & 16),
+     'driver_limit': bool(raw['st'] & 128), 'relay_fault': bool(raw['st'] & 256),
+     'bad_rx_mask': raw['rx'], 'driver_counts': raw['drv'] - 1024,
++    'timing_credit_us': int(credit, 16) if credit is not None else None,
+   }
+ 
+ 
+@@ -70,7 +80,7 @@
+     raise RuntimeError('Wait for normal car identification to finish.')
+   with car.CarParams.from_bytes(raw) as cp:
+     if cp.carFingerprint != 'HYUNDAI_AZERA_HG_LATERAL_BETA' or cp.passive or cp.dashcamOnly:
+-      raise RuntimeError('Load the v0.3.3 beta session first; this reader does not change selection.')
++      raise RuntimeError('Load the v0.3.4 beta session first; this reader does not change selection.')
+ 
+   sm = messaging.SubMaster(['pandaStates', 'carState', 'selfdriveState'])
+   sockets = {name: messaging.sub_sock(name) for name in ('can', 'sendcan', 'logMessage')}

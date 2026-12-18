@@ -1,0 +1,340 @@
+# Hyundai Azera HG: steering-only port for sunnypilot
+
+> [!WARNING]
+> **Experimental. Not road-ready.** This port has been developed and tested on **one car**, a 2012 Hyundai Azera HG with modified hardware (below). It steers only; it never controls gas or brakes. The MDPS limits it works around were found from logs of that one car, not from Hyundai documentation. You are responsible for your car at all times: keep your hands on the wheel, and be ready for the steering to stop or fault at any moment.
+
+This branch (`azera-hg-lateral-beta`) is sunnypilot v0.10.1 `staging-tici` with an HG car port added. This folder explains how the port works, how to install it, and how to develop it further.
+
+| | |
+|---|---|
+| Version | **v0.3.15** + the "Speed Too High" fix (see [CHANGELOG.md](CHANGELOG.md)) |
+| Base | sunnypilot v0.10.1 `staging-tici`, commit `1f7233c` (a prebuilt release branch) |
+| Device | original **comma three** with the internal **DOS Panda (STM32F413, "F4")**, AGNOS 12.8 |
+| Not supported | comma 3X / any H7 Panda, other sunnypilot versions, other HG cars without testing |
+| Steering range | from standstill to 160 km/h (above 90 km/h not yet driven) |
+| Files changed | 29 files of sunnypilot ([manifest.json](manifest.json)); development tree in [dev/](dev/) |
+
+Contents:
+1. [The car and the hardware](#1-the-car-and-the-hardware)
+2. [How a steering command travels](#2-how-a-steering-command-travels)
+3. [What the MDPS accepts, as measured](#3-what-the-mdps-accepts-as-measured)
+4. [CAN messages](#4-can-messages)
+5. [The Panda firmware: safety mode 35](#5-the-panda-firmware-safety-mode-35)
+6. [The comma side](#6-the-comma-side)
+7. [Tuning](#7-tuning)
+8. [Known limits and open questions](#8-known-limits-and-open-questions)
+9. [Install](INSTALL.md) · [Develop](DEVELOPING.md) · [Version history](CHANGELOG.md)
+
+---
+
+## 1. The car and the hardware
+
+**The car.** A 2012 Azera HG did not have lane keeping, and its original MDPS (the electric power steering) ignores lane-keeping requests. The car was changed as follows:
+
+- **MDPS:** replaced with the **facelift HG MDPS (2016–2017)**, which accepts lane-keeping torque requests on CAN ID `0x248`.
+- **Lane camera:** a 2015 Kia/Hyundai **i40 LKAS camera** was fitted earlier. It sends `0x248`, `0x508` and `0x53E`. Since v0.3.11 the port does **not** use it: the comma's own road camera and driving model do the work, and the camera's messages are neither used nor forwarded.
+
+**The comma.** An original comma three whose internal Panda is the STM32F413 ("F4", DOS board). The port's Panda firmware is built for the F4 only.
+
+**Wiring: the MDPS gets its own CAN segment.** The MDPS is taken off the car's CAN network and connected to the Panda's CAN2. The Panda then sits between the car and the MDPS as a gateway:
+
+```
+   car CAN network                 comma three Panda (F4)                isolated MDPS
+ (engine, ESC, cluster,  ──CAN0──▶  safety mode 35 gateway   ──CAN2──▶  facelift HG MDPS
+  steering angle sensor)  ◀─CAN0──  (forwards both ways,     ◀─CAN2──  (0x250, 0x165, 0x5E4)
+                                     filters, adds 0x248)
+                                    CAN1: not used
+
+ comma off / relay released: the harness relay joins CAN0 and CAN2,
+ and the MDPS is back on the car network exactly as stock.
+```
+
+| Panda bus | Connected to | Speed |
+|---|---|---|
+| CAN0 | the car's CAN network | 500 kbit/s |
+| CAN2 | the isolated MDPS branch | 500 kbit/s |
+| CAN1 | unused (the i40 camera is not part of the signal path) | – |
+
+The MDPS keeps its original power, ground and ignition feed. Termination on both segments must be correct; the software cannot detect a missing terminator or a swapped CAN-H/CAN-L pair.
+
+Why isolate the MDPS? It lets the Panda (1) be the only sender of `0x248` to the MDPS, (2) give the MDPS a minimum vehicle speed so it accepts steering at low speed (section 3), and (3) keep every other message flowing so the car behaves as stock.
+
+---
+
+## 2. How a steering command travels
+
+```
+road camera ─▶ driving model ─▶ desired curvature
+  ─▶ controlsd: PID (LatControlHG), output ±1
+  ─▶ card ─▶ CarController: ±1 × 250 = request in counts
+  ─▶ hg_controller.Controller.step(): cap, driver limit, ramp rates, 90° rules ─▶ 0x248 frame
+  ─▶ sendcan ─▶ pandad ─▶ Panda safety mode 35 (checks every frame) ─▶ CAN2 ─▶ MDPS
+  ◀─ MDPS feedback 0x250 (driver torque, active/fault flags) ─▶ CarState ─▶ back to the loop
+```
+
+Everything runs at 100 Hz (one `0x248` frame every 10 ms). Both the comma and the Panda keep their own copy of the arming state and limits. The comma never sends anything the Panda would reject, and the Panda rejects (and disarms on) anything outside its rules even if the comma misbehaves.
+
+**Engaging, step by step:**
+
+1. **Start-up.** sunnypilot identifies the car passively from CAN traffic: no VIN or firmware queries, nothing sent. Without a selection record the car is `HYUNDAI_AZERA_HG_READ_ONLY` (dashcam). With the beta selected (`hg_enable.py --enable` or the package's `restore.py --enable`) it becomes `HYUNDAI_AZERA_HG_LATERAL_BETA`.
+2. **Neutral frames.** As soon as the car's own inputs are valid, the comma sends `0x248` with zero torque and the request bit off. The MDPS needs that stream before it reports normally.
+3. **Arming: the physical LKAS button.** A press (rising edge of `0x050` bit 28) toggles arming, but only when every input is ready. The comma and the Panda watch the same button independently. Ready means:
+   - all ten watched messages are fresh, with valid checksums and counters;
+   - gear D;
+   - driver door closed and seatbelt latched;
+   - wheel speeds no more than 160 km/h;
+   - the two brake signals agree;
+   - the MDPS shows no fault flags;
+   - the angle sensor status is valid;
+   - the relay is working.
+4. **Engagement.** The arming edge is turned into an "enable" button event, so sunnypilot engages without cruise control. Cruise state is shown but does not gate anything. MADS is off for this car.
+5. **Steering.** The request bit goes on, and torque ramps up from zero at up to 5 counts per frame. If no request starts within 500 ms of arming, both sides disarm.
+6. **Driver takes over.** When your torque on the wheel reaches **150** (MDPS units), both sides enter a **driver pause**: the comma sends zero torque, and the PID is reset. The pause ends when your torque has stayed below **100** for **300 ms** on the comma (200 ms on the Panda, so the Panda is always ready first). Torque then resumes from zero.
+7. **Disengaging:**
+   - pressing LKAS again;
+   - any input going stale or invalid;
+   - leaving D (a brief unknown gear while shifting is held for 0.5 s);
+   - opening the door or unlatching the belt;
+   - going over 160 km/h;
+   - an MDPS fault flag;
+   - any frame the Panda rejects (the comma sees the rejection echo and cancels at once).
+
+   **Braking does not disengage.** This port only steers, so the brake is left to you, and sunnypilot's "pedal pressed" disengagement is removed for this car only.
+
+---
+
+## 3. What the MDPS accepts, as measured
+
+The facelift MDPS has rules nobody had documented. Each was found from logs where the MDPS faulted (`ToiFault` / `FailStat` in `0x250`, DTC C1805), then confirmed by a change that stopped the faults.
+
+| MDPS rule (observed) | Evidence | What the port does |
+|---|---|---|
+| A request of **256 counts or more** held for more than about 100 ms faults the MDPS. | 16 of 16 faults on two drives; 250 tested on the car with no faults. | The comma never asks for more than **250** (`HOST_TORQUE_CAP`). The Panda's limit stays at 384 for future tests. |
+| **Releasing torque too fast** faults it. | Route `00000003`: 42 of 44 faults came while the request fell 6 counts per frame for 3–5 frames in a row. Ramping up at 4 per frame never faulted. | Build-up and release at **5 counts per frame**, tested on the car with no faults. 6 is used only when the Panda's driver limiter demands a faster drop. |
+| The **request bit on with the wheel past 90°** for about **0.95 s** faults it, even at zero torque. | Faults after exactly 95 frames past 90°. Route `00000018`: 6 of 6 faults in hand-steered turns (228–396°). | **Standby:** while you steer past 85°, the request bit is off. Also, after 0.75 s past 85° with the comma steering, the bit is cut for 2 frames. |
+| It does not steer at **low speed**: it enables from about 50 km/h and keeps working down to about 45 km/h. | MDPS behaviour on the car; a 0 km/h test with a raised speed worked. | **Speed floor:** the Panda raises the vehicle speed in the copies of `0x316` (EMS11) and `0x4F0` (CLU1) that go to the MDPS to at least **51 km/h**. |
+| Bit 13 of `0x248` (set by the stock camera) leads to `FailStat` when copied. | `FailStat` about 27 ms after the bit appeared, in all three attempts. | The port always sends bit 13 as 0, and the Panda rejects frames with it set. |
+
+**About the speed floor.** Only the MDPS sees the raised speed, and only while the Panda runs safety mode 35, whether or not steering is engaged. The car, the cluster and the comma all see the true speed. Real speeds above 51 km/h pass unchanged, and the wheel-speed message `0x4B0` is never changed. The side effect: at parking speeds the MDPS gives the power assist it would give at 51 km/h, so the wheel is heavier than stock while the comma is running. v0.3.14 tried sending the real speed while the driver steers; on the car that disengaged steering, and v0.3.15 went back to "always on".
+
+**Torque at standstill.** DiagZone showed about 13.7 Nm of motor torque with profile A at a stop and about 18.7 Nm with profile B. Higher gains reach the 250-count cap sooner. The MDPS's own assist curve then sets the final torque.
+
+---
+
+## 4. CAN messages
+
+All signals are defined in [`opendbc_repo/opendbc/dbc/hyundai_azera_hg_receive_only.dbc`](../opendbc_repo/opendbc/dbc/hyundai_azera_hg_receive_only.dbc). They are also listed in [docs/CAN_SIGNALS.csv](docs/CAN_SIGNALS.csv). Names such as `ToiActive` are inferred from behaviour, not taken from Hyundai documents.
+
+**Sent by the comma**
+
+| ID | Bus | Rate | Content |
+|---|---|---|---|
+| `0x248` | CAN2 (MDPS) | 100 Hz | Lane-keeping request, DLC 4, little-endian. Bits 0–10: torque + 1024 (counts). Bit 12: request active. Bit 13: must be 0. Bits 14–17: counter (+1 per frame). Byte 3: checksum = (byte0 + byte1 + byte2) mod 256. All other bits 0. |
+| `0x3A0` | CAN0 (car) | 20 Hz | Cluster status (the HG's original LDWS display ID), DLC 8. Byte 0: 1 = available, 2 = steering, 6 = engaged but not steering (arming or driver pause); bytes 1–7 are zero. Sent from 2.5 s after start, and only while no other ECU sends `0x3A0`. |
+
+**From the MDPS (CAN2)**
+
+| ID | Content |
+|---|---|
+| `0x250` | Status, DLC 4. Bits 0–10: driver torque + 1024. Flags: bit 11 `MdpsDef`, 12 `ToiUnavail`, 13 `ToiActive` (MDPS is following requests), 14 `ToiFault`, 15 `FailStat`. Counter: byte 2 low nibble. Checksum as `0x248`. |
+| `0x165` | Driver torque (inverted) and motor output (bits 12–23, minus 2048; uncalibrated). |
+| `0x5E4` | MDPS warning lamp status. |
+
+**From the car (CAN0) and used for control**
+
+| ID | Use |
+|---|---|
+| `0x2B0` SAS11 | Steering angle: int16, 0.1°, positive = left. Byte 3 = 7 when valid. 4-bit counter, XOR-nibble checksum. The sensor may appear on CAN0 or CAN2; one source is chosen and never mixed. |
+| `0x4B0` | Four wheel speeds, 14 bits each, 1/32 km/h. |
+| `0x316` EMS11 | Ignition, engine running, vehicle speed (byte 6, km/h). Speed floor applied to the MDPS copy. |
+| `0x4F0` CLU1 | Cluster speed (bits 8–16, 0.5 units, km/h or mph per bit 6), 7-bit counter. Speed floor applied to the MDPS copy. |
+| `0x329` | Brake switch (byte 4) and accelerator. |
+| `0x430` | Second brake signal (ABS). Must agree with `0x329` within 50 ms. |
+| `0x59B` | Gear (byte 1: 5 = D). |
+| `0x690` | Driver door, seatbelt, turn lamps. |
+| `0x050` | Stalks and the **LKAS button** (bit 28). |
+| `0x420` | Cruise display state (shown only). |
+| `0x220`, `0x260` | Yaw rate, accelerations, gas (shown only). |
+| `0x164` | ESC/VSM: forwarded to the MDPS untouched. The MDPS needs it once it is isolated. |
+
+---
+
+## 5. The Panda firmware: safety mode 35
+
+Source: [`opendbc_repo/opendbc/safety/modes/hyundai_hg.h`](../opendbc_repo/opendbc/safety/modes/hyundai_hg.h) plus the HG blocks in [`safety.h`](../opendbc_repo/opendbc/safety/safety.h). The board-side changes are in [`dev/panda/board`](dev/panda/board). The signed image is [`panda/board/obj/panda.bin.signed`](../panda/board/obj/panda.bin.signed) (version `HG-BETA384-v0.3.15-unknown-DEBUG`, sha256 `644a2818…4abf4c7`). pandad flashes it automatically at start whenever the Panda holds a different image.
+
+**Identity.** `SAFETY_HYUNDAI_HG = 35` is a local number, not an upstream allocation. The mode only transmits and forwards with safety parameter `12672` (384 | 0x1000 | 0x2000). Any other parameter gives no TX and no forwarding.
+
+**Receive checks.** Ten messages must be fresh, with valid checksums, counters and quality bits:
+
+| Message | Max age |
+|---|---|
+| `0x250` | 100 ms |
+| `0x2B0` | 100 ms |
+| `0x4B0` | 100 ms |
+| `0x329` | 150 ms |
+| `0x430` | 150 ms |
+| `0x59B` | 300 ms |
+| `0x690` | 300 ms |
+| `0x050` | 600 ms |
+| `0x316` | 100 ms |
+| `0x4F0` | 100 ms |
+
+`0x250` with any of the `MdpsDef`, `ToiUnavail`, `ToiFault` or `FailStat` flag bits set (mask `0xD8` of byte 1), or with a driver torque of ±1000 or more, counts as invalid. Arming requires all of these, plus:
+
+- gear D;
+- door closed and belt latched;
+- every wheel at 160 km/h or less;
+- both brake signals agreeing (a disagreement is tolerated for 50 ms);
+- no relay malfunction.
+
+Losing any of them disarms.
+
+**Transmit allowlist.** Only `0x248` on CAN2 and `0x3A0` on CAN0. Every `0x248` frame is checked:
+
+- checksum correct, reserved bits 0, bit 13 = 0;
+- counter exactly previous + 1. A zero, inactive frame may resynchronise the counter after a rejection;
+- timing: on average at least 8 ms between frames, with up to 5 ms of earned credit and never under 3 ms. A gap over 100 ms disarms;
+- torque limits:
+
+  | Limit | Value |
+  |---|---|
+  | Maximum | 384 |
+  | Rate up | 5 per frame |
+  | Rate down | 6 per frame |
+  | Total change per 250 ms | 150 |
+  | Driver allowance | 50, factor 2 (driver-limited, as in upstream opendbc) |
+
+- **driver pause:** after the driver crosses 150, at most 50 ms of in-flight torque is accepted. The first zero frame closes that window. After that, no torque is accepted until the driver has been under 100 for 200 ms;
+- **request bit off means cancel.** It disarms, except in two cases:
+  - **request cut:** up to 2 frames, after at least 75 request frames, at most once per 700 ms. Torque in a cut frame still passes every limit;
+  - **standby:** zero torque, during the driver pause or up to 500 ms after it, with the Panda's own angle reading at 80° or more. Any length is allowed;
+- any rejection disarms. The first rejection is recorded and printed by the main loop as a `HG_TX_REJECT_V2` line in the pandad log, with the reason bits, timing, data, counter, state and which inputs were bad.
+
+`0x3A0` frames must:
+
+- be state 1, 2 or 6 with zero padding;
+- come no earlier than 2 s after the mode starts;
+- stop once another sender of `0x3A0` has been seen on CAN0.
+
+State 2 ("steering") is allowed only while a request is actually live.
+
+**Gateway (`safety_fwd_bus_mask`, `safety_fwd_prepare`):**
+
+- CAN0 → CAN2: everything, except:
+  - IDs that belong to the isolated side (`0x250`, `0x165`, `0x5E4`) or to the camera (`0x508`, `0x53E`);
+  - `0x3A0`;
+  - stock steering commands (`0x248`, `0x340`, `0x390`).
+- `0x164` (ESC/VSM) goes CAN0 → CAN2 only, unchanged, in both content and timing.
+- CAN2 → CAN0: MDPS feedback and diagnostics. Car-side IDs (`0x4B0`, `0x316`, `0x4F0`) and camera IDs are never sent back, so loops are impossible.
+- Speed floor: on the private copy going to CAN2 only, `0x316` byte 6 and the `0x4F0` speed field are raised to 51 km/h (raw 102, or 64 in mph mode). Counters and every other bit are preserved. Raw receive data and host TX are never changed.
+- A closed or stuck relay (MDPS feedback `0x250` appearing on CAN0, or `0x4B0` / `0x316` on CAN2) is a relay malfunction, which stops everything.
+- In this mode a brake press does not clear `controls_allowed`. All other modes are unchanged.
+
+**Board changes** (in `dev/panda/board`, compared with sunnypilot's panda at `7eab6fd`):
+- `drivers/bxcan.h`, `drivers/fdcan.h`: forwarding uses a bus mask, so one received frame can go to several buses, and passes through `safety_fwd_prepare`;
+- `hg_comms_pacing.h`, `can_comms.h`: paces how fast host TX is admitted (at least 8 ms apart);
+- `main.c`: prints the rejection trace and pacing statistics from the main loop, never from an interrupt;
+- `main_comms.h`: on the F4, reports `spi_error_count_pkt` as 0 in the health packet.
+
+---
+
+## 6. The comma side
+
+**Car port: `opendbc_repo/opendbc/car/hyundai_hg/`**
+
+| File | Role |
+|---|---|
+| `fingerprint.py` | Passive detection from the CAN0 signature (`0x316`, `0x4B0`, `0x329`, `0x430`, `0x59B`, `0x4F0`, `0x050`, `0x690`, plus a valid `0x2B0`). Chooses read-only or beta from the selection record. No VIN or firmware queries; `car_helpers.py` hands over to it for this build. |
+| `selection.py` | Reads `/data/azera-hg-beta-state/selection.json`: `{"build_id": ..., "enabled": true, "gain_profile": "B"}`. A record from another build is ignored (read-only). |
+| `values.py` | The two car identities, buses (car 0, MDPS 2), signatures, and `HGRxRouter`, which presents isolated-MDPS frames to the parser as if on bus 0 and picks one angle-sensor source. |
+| `carstate.py` | Decodes the DBC into `CarState`. Turns arming edges into enable/cancel button events. Holds an unknown gear for 0.5 s. Uses the driver pause as `steeringPressed`. |
+| `hg_controller.py` | **The core:** receive validation, arming, ready checks, and the request state machine (cap, driver limiter, ramps, 90° cut, standby, driver pause, counters). Pure Python that returns frames; it cannot send anything itself. |
+| `carcontroller.py` | Converts controlsd's ±1 into counts (×250), calls the state machine, adds the `0x3A0` HUD, and fills a debug dictionary. |
+| `interface.py` | CarParams: safety mode 35 with param 12672, PID gains from the selected profile, `minSteerSpeed`, `steerAtStandstill`, vehicle data. |
+| `beta_config.py` | **Every tunable value in one place** (section 7). |
+| `parser.py` | A CAN parser variant for the receive-only DBC. |
+| `manual_input.py` | Unused leftover from an early joystick test phase; kept so the file set matches the package. |
+
+**Changes to sunnypilot itself** (all keyed on the HG car, so other cars are unaffected):
+
+| File | Change | Why |
+|---|---|---|
+| `selfdrive/car/card.py` | Waits until ≥9 ms after the previous `sendcan` before building the next command. Logs an `hg_controller` cloudlog event every 10 frames. | Variable processing time once put two frames closer than the Panda's 8 ms gate. |
+| `selfdrive/controls/controlsd.py` | Uses `LatControlHG` (PID with a full reset when inactive). Lateral is inactive while the driver pause holds. Standstill test uses `<` instead of `<=`. | Clean restart after every override. |
+| `selfdrive/controls/lib/latcontrol_hg.py` | New: PID subclass with the reset. | |
+| `selfdrive/selfdrived/selfdrived.py` | Brake does not disengage. No cruise-mismatch event. | Steering-only; cruise is independent. |
+| `selfdrive/car/car_specific.py` | Removes the wrong-car-mode, wrong-cruise-mode and gas-override events. Adds below-speed and speed-too-high events against the configured limits. | Cruise is not required; there is no longitudinal actuator. |
+| `sunnypilot/mads/*.py` | MADS off for this car. | The beta uses ordinary engagement and heartbeat. |
+| `sunnypilot/selfdrive/car/interfaces.py` | No NNLC for this car. | An unrelated preference must not replace the HG PID tune. |
+| `system/manager/process_config.py` | Joystick mode never runs for this car. | No second torque source. |
+| `opendbc_repo/opendbc/car/car.capnp`, `values.py`, `safety*.h` | Register the platform and safety mode 35. | |
+| `opendbc_repo/opendbc/car/car_helpers.py` | Hands fingerprinting to the passive HG detector. | No diagnostic queries on this car. |
+| `opendbc_repo/opendbc/car/torque_data/params.toml` | Placeholder entries for the two HG platforms. | Every platform needs one; the port uses PID, not these values. |
+
+**Logs.** Every 10th frame, card writes `hg_controller` to the log, with the controller's debug state:
+
+- the armed, active, request bit and pause flags;
+- the requested and applied counts;
+- the reason it is or is not steering;
+- standby and cut counts;
+- Panda rejections;
+- publish timing.
+
+The decoded receive diagnostics go with it. `hg_port/tools/collect_last_log.py` packages the latest drive for analysis.
+
+---
+
+## 7. Tuning
+
+All values live in [`beta_config.py`](../opendbc_repo/opendbc/car/hyundai_hg/beta_config.py).
+
+| Setting | Value | Meaning |
+|---|---|---|
+| `HOST_TORQUE_CAP` | 250 | Largest request ever sent (the MDPS faults at 256). |
+| `STEER_MAX` | 384 | Panda limit (safety parameter). Kept above the cap for testing. |
+| `PID_TORQUE_SCALE` | 250 | PID output ±1 = ±250 counts. |
+| `STEER_DELTA_UP` / `DOWN` | 5 / 5 | Counts per frame (10 ms). `STEER_DELTA_DOWN_FIRMWARE` = 6. |
+| `RT_DELTA` (hg_controller) | 150 | Maximum change per 250 ms. |
+| `MAX_ANGLE_DEG` / `FRAMES` / `CUT_FRAMES` | 85 / 75 / 2 | Request cut while the comma itself holds the wheel past 85°. |
+| `STANDBY_ANGLE_DEG` | 85 | Standby while you steer past it. |
+| `MDPS_*_SPEED_FLOOR_KPH` | 51 | Speed the MDPS is shown at minimum (always on). |
+| `MIN_ACTIVE_SPEED_KPH` / `MIN_ENGAGE_SPEED_KPH` | −3.6 | Steering and engagement allowed from standstill. |
+| `MAX_DEVELOPMENT_SPEED_KPH` | 160 | Upper limit; the same in the Panda. |
+| `GEAR_UNKNOWN_HOLD_S` | 0.5 | Brief unknown gear tolerated. |
+| Vehicle | 1700 kg, wheelbase 2.845 m, steer ratio 14.5 | Starting values, not measured. |
+| `STEER_ACTUATOR_DELAY_S` | 0.1 | |
+
+**Gain profiles.** The gains are written in 384-count units and loaded ×1.536 because the PID output is scaled to 250 counts. kp is interpolated between 55 and 90 km/h.
+
+| Profile | kp (55 / 90 km/h) | ki | kf | Counts per degree of error at 55 km/h | Reaches the 250 cap at |
+|---|---|---|---|---|---|
+| v0311 | 0.05 / 0.04 | 0.005 / 0.004 | 0.00002 | 19 | 13° |
+| A | 0.10 / 0.08 | 0.010 / 0.008 | 0.00004 | 38 | 6.5° |
+| **B (default)** | 0.20 / 0.16 | 0.020 / 0.016 | 0.00008 | 77 | 3.3° |
+| C | 0.30 / 0.24 | 0.030 / 0.024 | 0.00012 | 115 | 2.2° |
+
+Profile B is the default since v0.3.15. On the car it fixed weak centring at 80 km/h. Change it with `hg_enable.py --profile NAME` and reboot.
+
+---
+
+## 8. Known limits and open questions
+
+**Needs confirming on the road:**
+- **Standby** (v0.3.15) for hand-steered turns past 90° has only been replayed against logs. Confirm that the MDPS stays fault-free and resumes promptly.
+- **Above 90 km/h**: centring with profile B, whether the 256-count rule still holds at speed, and fault behaviour.
+- **The comma holding the wheel past 90° on its own** (rare with the cap) is covered only by the 2-frame cut. That delays a fault by about 0.2 s; it does not prevent it.
+
+**Known limits of the design:**
+- The speed floor makes the steering heavier than stock at parking speeds while the comma runs.
+- F4 Panda only, and tied to sunnypilot `1f7233c`. Rebasing onto newer sunnypilot means porting the 29 files and rebuilding the firmware.
+- Safety mode 35 and the speed floor are local to this port. They do not meet upstream openpilot safety policy and would need a different design to be upstreamed.
+- The i40 camera is fitted but unused.
+
+**Help wanted:**
+- Logs from other HG cars with the facelift MDPS.
+- A test of the 256-count rule at highway speed.
+- Measuring the vehicle parameters instead of the current starting values.
+- A rebase onto current sunnypilot.
+
+Licence: MIT, like sunnypilot, openpilot, opendbc and panda (see [`LICENSE`](../LICENSE) and [`dev/LICENSE_UPSTREAM.md`](dev/LICENSE_UPSTREAM.md)).

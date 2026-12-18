@@ -1,3 +1,9 @@
+> [!IMPORTANT]
+> **Branch `azera-hg-lateral-beta`: experimental steering-only port for the Hyundai Azera HG** (original comma three / F4 Panda, facelift HG MDPS on its own CAN segment). Not road-ready.
+> How it works: [hg_port/README.md](hg_port/README.md) · Install: [hg_port/INSTALL.md](hg_port/INSTALL.md) · Develop: [hg_port/DEVELOPING.md](hg_port/DEVELOPING.md) · History: [hg_port/CHANGELOG.md](hg_port/CHANGELOG.md)
+>
+> Everything below is sunnypilot's own README.
+
 ![](https://user-images.githubusercontent.com/47793918/233812617-beab2e71-57b9-479e-8bff-c3931347ca40.png)
 
 ## 🌞 What is sunnypilot?

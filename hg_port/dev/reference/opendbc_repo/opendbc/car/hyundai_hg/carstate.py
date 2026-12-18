@@ -1,0 +1,138 @@
+import math
+
+from opendbc.car import Bus, create_button_events, structs
+from opendbc.car.common.conversions import Conversions as CV
+from opendbc.car.interfaces import CarStateBase
+from opendbc.car.hyundai_hg.parser import HGCanParser
+from opendbc.car.hyundai_hg.values import DBC_NAME, decode_buses
+from opendbc.car.hyundai_hg.manual_input import TEST_CAR
+from opendbc.car.hyundai_hg.hg_controller import Controller
+
+
+# Display/diagnostic threshold only; not a validated driver-override limit.
+DRIVER_PRESSED_DISPLAY_COUNTS = 50
+
+
+class CarState(CarStateBase):
+  def __init__(self, CP, CP_SP):
+    super().__init__(CP, CP_SP)
+    self.previous_lkas_button = False
+    self.previous_angle = None
+    self.previous_angle_time = 0
+    self.angle_rate = 0.
+    self.brake_disagreement_since = None
+    self.diagnostics = {}
+    self.hg = Controller()
+    self.previous_armed = False
+    self.enable_edge = False
+
+  def update(self, can_parsers):
+    cp, body, cam = (can_parsers[bus] for bus in (Bus.pt, Bus.body, Bus.cam))
+    ret = structs.CarState()
+    ret_sp = structs.CarStateSP()
+    wheel = cp.vl["AZERA_WHEEL_SPEEDS_4B0"]
+    speeds = [wheel[name] for name in ("WheelSpeedFL", "WheelSpeedFR", "WheelSpeedRL", "WheelSpeedRR")]
+    self.parse_wheel_speeds(ret, *speeds)
+    for field, speed in zip(("fl", "fr", "rl", "rr"), speeds, strict=True):
+      setattr(ret.wheelSpeeds, field, float(speed * CV.KPH_TO_MS))
+    ret.standstill = max(speeds) < 0.1
+
+    angle = cp.vl["AZERA_STEER_ANGLE_2B0"]
+    ret.steeringAngleDeg = float(angle["SteeringAngle"])
+    angle_time = cp.ts_nanos["AZERA_STEER_ANGLE_2B0"]["SteeringAngle"]
+    if angle_time > self.previous_angle_time:
+      if self.previous_angle is not None and self.previous_angle_time:
+        dt = (angle_time - self.previous_angle_time) * 1e-9
+        self.angle_rate = (ret.steeringAngleDeg - self.previous_angle) / dt
+      self.previous_angle = ret.steeringAngleDeg
+      self.previous_angle_time = angle_time
+    # The DBC SteeringRate field is unsigned; derive a signed rate from angle.
+    ret.steeringRateDeg = float(self.angle_rate)
+    mdps = cp.vl["AZERA_MDPS_STATUS_250"]
+    ret.steeringTorque = float(mdps["DriverTorque"])
+    ret.steeringPressed = self.update_steering_pressed(abs(ret.steeringTorque) > DRIVER_PRESSED_DISPLAY_COUNTS, 5)
+    ret.steerFaultTemporary = bool(mdps["ToiFault"] or mdps["FailStat"])
+    ret.stockLkas = bool(mdps["ToiActive"])
+    # MotorOutputRaw has an uncalibrated unit and is retained in diagnostics.
+    ret.yawRate = float(cp.vl["AZERA_ESC_DYNAMICS_220"]["YawRate"] * CV.DEG_TO_RAD)
+
+    engine = cp.vl["AZERA_ENGINE_329"]
+    brake_switch = int(engine["BrakeSwitch"])
+    brake_abs = bool(cp.vl["AZERA_BRAKE_STATUS_430"]["BrakePressedCandidate"])
+    ret.brakePressed = brake_switch == 2 or brake_abs
+    ret.gasPressed = bool(engine["AcceleratorPedal"] > 0 or cp.vl["AZERA_ENGINE_260"]["GasPressedRaw"])
+    now = cp._last_update_nanos
+    if (brake_switch == 2) != brake_abs:
+      if self.brake_disagreement_since is None:
+        self.brake_disagreement_since = now
+    else:
+      self.brake_disagreement_since = None
+    brake_disagrees = self.brake_disagreement_since is not None and now - self.brake_disagreement_since > 50_000_000
+
+    ret.gearShifter = self.parse_gear_shifter({0: "P", 7: "R", 6: "N", 5: "D"}.get(int(cp.vl["AZERA_GEAR_59B"]["GearRaw"])))
+    switches = body.vl["AZERA_SWITCHES_050"]
+    state = body.vl["AZERA_BODY_690"]
+    lamp = int(state["TurnLampRaw"])
+    left, right = self.update_blinker_from_lamp(50, bool(lamp & 1), bool(lamp & 2))
+    ret.leftBlinker = bool(left or switches["LeftStalk"] or state["HazardSwitch"])
+    ret.rightBlinker = bool(right or switches["RightStalk"] or state["HazardSwitch"])
+    ret.doorOpen = bool(state["DriverDoorOpen"])
+    ret.seatbeltUnlatched = bool(state["SeatbeltUnlatched"])
+
+    lkas_button = bool(switches["LkasButton"])
+    ret.buttonEvents = create_button_events(int(lkas_button), int(self.previous_lkas_button), {1: structs.CarState.ButtonEvent.Type.lkas})
+    self.previous_lkas_button = lkas_button
+    cruise_raw = int(cp.vl["AZERA_CRUISE_DISPLAY_420"]["CruiseDisplayStateRaw"])
+    ret.cruiseState.available = cruise_raw in (0x20, 0x28)
+    ret.cruiseState.enabled = cruise_raw == 0x28
+    ret.cruiseState.nonAdaptive = True
+    ret.blockPcmEnable = True
+    ret.vehicleSensorsInvalid = bool(angle["SensorStatus"] != 7 or brake_switch not in (1, 2) or brake_disagrees or
+                                     abs(ret.steeringTorque) >= 1000 or ret.gearShifter == structs.CarState.GearShifter.unknown or
+                                     cruise_raw not in (0, 0x20, 0x28))
+
+    self.diagnostics = {
+      "accelerator_percent": float(engine["AcceleratorPedal"]),
+      "brake_pressure_raw": float(cp.vl["AZERA_ESC_DYNAMICS_220"]["BrakePressureRaw"]),
+      "driver_torque_inverted_nm_candidate": float(cp.vl["AZERA_MDPS_TORQUE_165"]["DriverTorqueInverted"]),
+      "motor_output_raw": float(cp.vl["AZERA_MDPS_TORQUE_165"]["MotorOutputRaw"]),
+      "steering_rate_unsigned": float(angle["SteeringRate"]),
+      "request": dict(cam.vl["AZERA_LKAS_REQUEST_248"]),
+      "cluster": dict(cam.vl["AZERA_LKAS_CLUSTER_508"]),
+      "mdps": dict(mdps),
+    }
+    if self.CP.carFingerprint == TEST_CAR:
+      self.enable_edge = self.hg.armed and not self.previous_armed
+      if self.previous_armed and not self.hg.armed:
+        event = structs.CarState.ButtonEvent()
+        event.type = structs.CarState.ButtonEvent.Type.cancel
+        event.pressed = True
+        ret.buttonEvents = list(ret.buttonEvents) + [event]
+      self.previous_armed = self.hg.armed
+    return ret, ret_sp
+
+  def update_button_enable(self, buttonEvents):
+    if self.CP.carFingerprint == TEST_CAR:
+      return self.enable_edge
+    return super().update_button_enable(buttonEvents)
+
+  @staticmethod
+  def get_can_parsers(CP, CP_SP):
+    main, body, camera = decode_buses(CP.flags)
+    # Zero means learn the frequency. Only measured rates are specified here.
+    # NaN marks optional monitoring messages; they do not gate CAN validity.
+    return {
+      Bus.pt: HGCanParser(DBC_NAME, [
+        ("AZERA_MDPS_STATUS_250", 100), ("AZERA_STEER_ANGLE_2B0", 100),
+        ("AZERA_WHEEL_SPEEDS_4B0", 0), ("AZERA_ENGINE_329", 0),
+        ("AZERA_BRAKE_STATUS_430", 0), ("AZERA_GEAR_59B", 0),
+        ("AZERA_CRUISE_DISPLAY_420", 0),
+        ("AZERA_MDPS_TORQUE_165", math.nan), ("AZERA_ESC_DYNAMICS_220", math.nan),
+        ("AZERA_ENGINE_260", math.nan), ("AZERA_MDPS_LAMP_5E4", math.nan),
+      ], main),
+      Bus.body: HGCanParser(DBC_NAME, [("AZERA_SWITCHES_050", 5), ("AZERA_BODY_690", 0)], body),
+      Bus.cam: HGCanParser(DBC_NAME, [
+        ("AZERA_LKAS_REQUEST_248", 100), ("AZERA_LKAS_CLUSTER_508", 0),
+        ("AZERA_CAMERA_3A0", math.nan), ("AZERA_CAMERA_53E", math.nan),
+      ], camera),
+    }

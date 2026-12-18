@@ -1,0 +1,328 @@
+........................................................................ [ 14%]
+........................................................................ [ 29%]
+...............F.FF..................................................... [ 44%]
+........................................................................ [ 58%]
+........................................................................ [ 73%]
+....................................FFFF.FF.....FF...................... [ 88%]
+..........................................................               [100%]
+=================================== FAILURES ===================================
+___ test_successful_upgrade_selects_new_profile_only_after_both_live_checks ____
+
+running_previous = (PosixPath('/tmp/pytest-of-agent/pytest-0/test_successful_upgrade_select0/openpilot'), PosixPath('/tmp/pytest-of-agent....3.9', 'installer_revision': 13, 'build_id': 'HG-LATERAL-BETA-0.3.9', 'phase': 'experimental-lateral-controller', ...})
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f5fc9753bf0>
+
+    def test_successful_upgrade_selects_new_profile_only_after_both_live_checks(running_previous,monkeypatch):
+      root,state_dir,old,new=running_previous
+      checks=[]
+      def guard(root,seconds,expected_param,firmware_revision):
+        assert firmware_revision==8
+        checks.append((seconds,expected_param,json.loads((state_dir/'selection.json').read_text())))
+      monkeypatch.setattr(deploy.live_check,'observe',guard)
+>     deploy.apply(root,state_dir,new)
+
+tests/test_deploy.py:26: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+deploy.py:35: in apply
+    upgrade.apply(root, state_dir, new,
+upgrade.py:64: in apply
+    require_readonly_selection(state_dir)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dir = PosixPath('/tmp/pytest-of-agent/pytest-0/test_successful_upgrade_select0/azera-hg-beta-state')
+
+    def require_readonly_selection(state_dir):
+      selection = json.loads((state_dir / "selection.json").read_text())
+      if selection != {"build_id": "HG-LATERAL-BETA-0.3.8", "enabled": False}:
+>       raise RuntimeError("Use --prepare-upgrade and reboot into read-only before upgrading.")
+E       RuntimeError: Use --prepare-upgrade and reboot into read-only before upgrading.
+
+upgrade.py:59: RuntimeError
+____ test_any_live_guard_failure_preserves_installed_v037_and_selection[2] _____
+
+running_previous = (PosixPath('/tmp/pytest-of-agent/pytest-0/test_any_live_guard_failure_pr1/openpilot'), PosixPath('/tmp/pytest-of-agent....3.9', 'installer_revision': 13, 'build_id': 'HG-LATERAL-BETA-0.3.9', 'phase': 'experimental-lateral-controller', ...})
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f5fc97526c0>
+fail_at = 2
+
+    @pytest.mark.parametrize('fail_at',[1,2])
+    def test_any_live_guard_failure_preserves_installed_v037_and_selection(running_previous,monkeypatch,fail_at):
+      root,state_dir,old,new=running_previous
+      calls=[]
+      def guard(*a,**kw):
+        calls.append(1)
+        if len(calls)==fail_at:
+          raise RuntimeError('CAN1.totalTxLostCnt: 1 -> 2')
+      monkeypatch.setattr(deploy.live_check,'observe',guard)
+>     with pytest.raises(RuntimeError,match='totalTxLostCnt'):
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E     AssertionError: Regex pattern did not match.
+E       Expected regex: 'totalTxLostCnt'
+E       Actual message: 'Use --prepare-upgrade and reboot into read-only before upgrading.'
+
+tests/test_deploy.py:45: AssertionError
+_____________ test_smoke_failure_rolls_back_runtime_and_selection ______________
+
+running_previous = (PosixPath('/tmp/pytest-of-agent/pytest-0/test_smoke_failure_rolls_back_0/openpilot'), PosixPath('/tmp/pytest-of-agent....3.9', 'installer_revision': 13, 'build_id': 'HG-LATERAL-BETA-0.3.9', 'phase': 'experimental-lateral-controller', ...})
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f5fc9750500>
+
+    def test_smoke_failure_rolls_back_runtime_and_selection(running_previous,monkeypatch):
+      root,state_dir,old,new=running_previous
+      monkeypatch.setattr(deploy.live_check,'observe',lambda *a,**kw:None)
+      def fail(root): raise RuntimeError('verification failed')
+      monkeypatch.setattr(core,'run_smoke',fail)
+>     with pytest.raises(RuntimeError,match='verification failed'):
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E     AssertionError: Regex pattern did not match.
+E       Expected regex: 'verification failed'
+E       Actual message: 'Use --prepare-upgrade and reboot into read-only before upgrading.'
+
+tests/test_deploy.py:56: AssertionError
+______ test_firmware_upgrade_cannot_enable_until_new_signature_is_loaded _______
+
+installed_previous = (PosixPath('/tmp/pytest-of-agent/pytest-0/test_firmware_upgrade_cannot_e0/openpilot'), PosixPath('/tmp/pytest-of-agent....3.9', 'installer_revision': 13, 'build_id': 'HG-LATERAL-BETA-0.3.9', 'phase': 'experimental-lateral-controller', ...})
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f5fc973c290>
+
+    def test_firmware_upgrade_cannot_enable_until_new_signature_is_loaded(installed_previous, monkeypatch):
+      from contextlib import nullcontext
+      root, state_dir, old, new = installed_previous
+      params = Params()
+      loaded = (root / "panda/board/obj/panda.bin.signed").read_bytes()
+      params.data["PandaSignatures"] = loaded[-128:]
+      checks = []
+      monkeypatch.setattr(core, "device_params", lambda _: params)
+      monkeypatch.setattr(core, "hold_updates", lambda *args: nullcontext())
+      monkeypatch.setattr(cli.activation, "require_awake_readonly", lambda *args, **kwargs: checks.append(kwargs.get("allow_mock_upgrade", False)))
+      monkeypatch.setattr(cli.sys, "argv", ["install.py", "--root", str(root), "--upgrade"])
+>     cli.main()
+
+tests/test_upgrade.py:61: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+install.py:112: in main
+    upgrade.require_readonly_selection(state_dir)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dir = PosixPath('/tmp/pytest-of-agent/pytest-0/test_firmware_upgrade_cannot_e0/azera-hg-beta-state')
+
+    def require_readonly_selection(state_dir):
+      selection = json.loads((state_dir / "selection.json").read_text())
+      if selection != {"build_id": "HG-LATERAL-BETA-0.3.8", "enabled": False}:
+>       raise RuntimeError("Use --prepare-upgrade and reboot into read-only before upgrading.")
+E       RuntimeError: Use --prepare-upgrade and reboot into read-only before upgrading.
+
+upgrade.py:59: RuntimeError
+----------------------------- Captured stdout call -----------------------------
+HG_BETA_INSTALLER_REVISION: 12
+___________ test_upgrade_keeps_original_backup_and_restore_contract ____________
+
+installed_previous = (PosixPath('/tmp/pytest-of-agent/pytest-0/test_upgrade_keeps_original_ba0/openpilot'), PosixPath('/tmp/pytest-of-agent....3.9', 'installer_revision': 13, 'build_id': 'HG-LATERAL-BETA-0.3.9', 'phase': 'experimental-lateral-controller', ...})
+
+    def test_upgrade_keeps_original_backup_and_restore_contract(installed_previous):
+      root, state_dir, old, new = installed_previous
+      before = json.loads((state_dir / "state.json").read_text())
+      calls = []
+>     upgrade.apply(root, state_dir, new, lambda: calls.append("awake_readonly_verified"))
+
+tests/test_upgrade.py:81: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+upgrade.py:64: in apply
+    require_readonly_selection(state_dir)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dir = PosixPath('/tmp/pytest-of-agent/pytest-0/test_upgrade_keeps_original_ba0/azera-hg-beta-state')
+
+    def require_readonly_selection(state_dir):
+      selection = json.loads((state_dir / "selection.json").read_text())
+      if selection != {"build_id": "HG-LATERAL-BETA-0.3.8", "enabled": False}:
+>       raise RuntimeError("Use --prepare-upgrade and reboot into read-only before upgrading.")
+E       RuntimeError: Use --prepare-upgrade and reboot into read-only before upgrading.
+
+upgrade.py:59: RuntimeError
+______ test_explicit_bus_rollback_restores_exact_v036_and_keeps_readonly _______
+
+installed_previous = (PosixPath('/tmp/pytest-of-agent/pytest-0/test_explicit_bus_rollback_res0/openpilot'), PosixPath('/tmp/pytest-of-agent....3.9', 'installer_revision': 13, 'build_id': 'HG-LATERAL-BETA-0.3.9', 'phase': 'experimental-lateral-controller', ...})
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f5fc9752d20>
+
+    def test_explicit_bus_rollback_restores_exact_v036_and_keeps_readonly(installed_previous,monkeypatch):
+      from contextlib import nullcontext
+      root,state_dir,old,new=installed_previous
+>     upgrade.apply(root,state_dir,new,lambda:None)
+
+tests/test_upgrade.py:98: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+upgrade.py:64: in apply
+    require_readonly_selection(state_dir)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dir = PosixPath('/tmp/pytest-of-agent/pytest-0/test_explicit_bus_rollback_res0/azera-hg-beta-state')
+
+    def require_readonly_selection(state_dir):
+      selection = json.loads((state_dir / "selection.json").read_text())
+      if selection != {"build_id": "HG-LATERAL-BETA-0.3.8", "enabled": False}:
+>       raise RuntimeError("Use --prepare-upgrade and reboot into read-only before upgrading.")
+E       RuntimeError: Use --prepare-upgrade and reboot into read-only before upgrading.
+
+upgrade.py:59: RuntimeError
+________ test_newly_installed_guarded_dependency_keeps_original_backup _________
+
+installed_previous = (PosixPath('/tmp/pytest-of-agent/pytest-0/test_newly_installed_guarded_d0/openpilot'), PosixPath('/tmp/pytest-of-agent....3.9', 'installer_revision': 13, 'build_id': 'HG-LATERAL-BETA-0.3.9', 'phase': 'experimental-lateral-controller', ...})
+tmp_path = PosixPath('/tmp/pytest-of-agent/pytest-0/test_newly_installed_guarded_d0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f5fc97530e0>
+
+    def test_newly_installed_guarded_dependency_keeps_original_backup(installed_previous, tmp_path, monkeypatch):
+      root, state_dir, old, new = installed_previous
+      path = "opendbc_repo/opendbc/car/hyundai_hg/parser.py"
+      assert path in old['dependency_guards'] and path in new['dependency_guards']
+      original = (root/path).read_bytes()
+      import hashlib
+      replacement = original + b"\n# test-only dependency promotion\n"
+      package = tmp_path/'promotion-package'
+      shutil.copytree(PACKAGE/'payload', package/'payload')
+      shutil.copyfile(PACKAGE/'previous_manifest.json', package/'previous_manifest.json')
+      monkeypatch.setattr(core, 'PACKAGE', package)
+      payload = package/"payload"/path
+      new = json.loads(json.dumps(new))
+      new["files"].append({"path":path,"before_sha256":new["dependency_guards"].pop(path),"after_sha256":hashlib.sha256(replacement).hexdigest()})
+      payload.parent.mkdir(parents=True,exist_ok=True)
+      payload.write_bytes(replacement)
+>     upgrade.apply(root,state_dir,new,lambda:None)
+
+tests/test_upgrade.py:126: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+upgrade.py:64: in apply
+    require_readonly_selection(state_dir)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dir = PosixPath('/tmp/pytest-of-agent/pytest-0/test_newly_installed_guarded_d0/azera-hg-beta-state')
+
+    def require_readonly_selection(state_dir):
+      selection = json.loads((state_dir / "selection.json").read_text())
+      if selection != {"build_id": "HG-LATERAL-BETA-0.3.8", "enabled": False}:
+>       raise RuntimeError("Use --prepare-upgrade and reboot into read-only before upgrading.")
+E       RuntimeError: Use --prepare-upgrade and reboot into read-only before upgrading.
+
+upgrade.py:59: RuntimeError
+__________ test_live_guard_failure_leaves_runtime_and_state_untouched __________
+
+installed_previous = (PosixPath('/tmp/pytest-of-agent/pytest-0/test_live_guard_failure_leaves0/openpilot'), PosixPath('/tmp/pytest-of-agent....3.9', 'installer_revision': 13, 'build_id': 'HG-LATERAL-BETA-0.3.9', 'phase': 'experimental-lateral-controller', ...})
+
+    def test_live_guard_failure_leaves_runtime_and_state_untouched(installed_previous):
+      root, state_dir, old, new = installed_previous
+      before = (state_dir / "state.json").read_bytes()
+      def fail():
+        raise RuntimeError("live MDPS/Panda fault")
+>     with pytest.raises(RuntimeError, match="live MDPS/Panda fault"):
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E     AssertionError: Regex pattern did not match.
+E       Expected regex: 'live MDPS/Panda fault'
+E       Actual message: 'Use --prepare-upgrade and reboot into read-only before upgrading.'
+
+tests/test_upgrade.py:145: AssertionError
+___________ test_failed_post_upgrade_verification_rolls_back_exactly ___________
+
+installed_previous = (PosixPath('/tmp/pytest-of-agent/pytest-0/test_failed_post_upgrade_verif0/openpilot'), PosixPath('/tmp/pytest-of-agent....3.9', 'installer_revision': 13, 'build_id': 'HG-LATERAL-BETA-0.3.9', 'phase': 'experimental-lateral-controller', ...})
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f5fc9753830>
+
+    def test_failed_post_upgrade_verification_rolls_back_exactly(installed_previous, monkeypatch):
+      root, state_dir, old, new = installed_previous
+      before = (state_dir / "state.json").read_bytes()
+      def fail(_):
+        raise RuntimeError("post-install verification failed")
+      monkeypatch.setattr(core, "run_smoke", fail)
+>     with pytest.raises(RuntimeError, match="verification failed"):
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E     AssertionError: Regex pattern did not match.
+E       Expected regex: 'verification failed'
+E       Actual message: 'Use --prepare-upgrade and reboot into read-only before upgrading.'
+
+tests/test_upgrade.py:158: AssertionError
+_________ test_interrupted_upgrade_can_restore_mixed_old_and_new_files _________
+
+installed_previous = (PosixPath('/tmp/pytest-of-agent/pytest-0/test_interrupted_upgrade_can_r0/openpilot'), PosixPath('/tmp/pytest-of-agent....3.9', 'installer_revision': 13, 'build_id': 'HG-LATERAL-BETA-0.3.9', 'phase': 'experimental-lateral-controller', ...})
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f5fc99e30b0>
+
+    def test_interrupted_upgrade_can_restore_mixed_old_and_new_files(installed_previous, monkeypatch):
+      root, state_dir, old, new = installed_previous
+      before = (state_dir / "state.json").read_bytes()
+>     interrupted_upgrade(root, state_dir, new, monkeypatch)
+
+tests/test_upgrade.py:206: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+root = PosixPath('/tmp/pytest-of-agent/pytest-0/test_interrupted_upgrade_can_r0/openpilot')
+state_dir = PosixPath('/tmp/pytest-of-agent/pytest-0/test_interrupted_upgrade_can_r0/azera-hg-beta-state')
+new = {'version': '0.3.9', 'installer_revision': 13, 'build_id': 'HG-LATERAL-BETA-0.3.9', 'phase': 'experimental-lateral-controller', ...}
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f5fc99e30b0>
+
+    def interrupted_upgrade(root, state_dir, new, monkeypatch):
+      real_write, real_rollback = core.atomic_write, core.rollback
+      writes = []
+      def fail_during_write(path, data, mode=0o644):
+        if path.is_relative_to(root):
+          writes.append(path)
+          if len(writes) == 3:
+            raise RuntimeError("simulated power interruption")
+        return real_write(path, data, mode)
+      def unavailable_rollback(*_):
+        raise RuntimeError("device power lost before rollback")
+      monkeypatch.setattr(core, "atomic_write", fail_during_write)
+      monkeypatch.setattr(core, "rollback", unavailable_rollback)
+>     with pytest.raises(RuntimeError, match="power lost"):
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E     AssertionError: Regex pattern did not match.
+E       Expected regex: 'power lost'
+E       Actual message: 'Use --prepare-upgrade and reboot into read-only before upgrading.'
+
+tests/test_upgrade.py:196: AssertionError
+___________ test_recovery_preserves_user_changes_after_interruption ____________
+
+installed_previous = (PosixPath('/tmp/pytest-of-agent/pytest-0/test_recovery_preserves_user_c0/openpilot'), PosixPath('/tmp/pytest-of-agent....3.9', 'installer_revision': 13, 'build_id': 'HG-LATERAL-BETA-0.3.9', 'phase': 'experimental-lateral-controller', ...})
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f5fc97ee8d0>
+
+    def test_recovery_preserves_user_changes_after_interruption(installed_previous, monkeypatch):
+      root, state_dir, old, new = installed_previous
+>     interrupted_upgrade(root, state_dir, new, monkeypatch)
+
+tests/test_upgrade.py:214: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+root = PosixPath('/tmp/pytest-of-agent/pytest-0/test_recovery_preserves_user_c0/openpilot')
+state_dir = PosixPath('/tmp/pytest-of-agent/pytest-0/test_recovery_preserves_user_c0/azera-hg-beta-state')
+new = {'version': '0.3.9', 'installer_revision': 13, 'build_id': 'HG-LATERAL-BETA-0.3.9', 'phase': 'experimental-lateral-controller', ...}
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f5fc97ee8d0>
+
+    def interrupted_upgrade(root, state_dir, new, monkeypatch):
+      real_write, real_rollback = core.atomic_write, core.rollback
+      writes = []
+      def fail_during_write(path, data, mode=0o644):
+        if path.is_relative_to(root):
+          writes.append(path)
+          if len(writes) == 3:
+            raise RuntimeError("simulated power interruption")
+        return real_write(path, data, mode)
+      def unavailable_rollback(*_):
+        raise RuntimeError("device power lost before rollback")
+      monkeypatch.setattr(core, "atomic_write", fail_during_write)
+      monkeypatch.setattr(core, "rollback", unavailable_rollback)
+>     with pytest.raises(RuntimeError, match="power lost"):
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E     AssertionError: Regex pattern did not match.
+E       Expected regex: 'power lost'
+E       Actual message: 'Use --prepare-upgrade and reboot into read-only before upgrading.'
+
+tests/test_upgrade.py:196: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_deploy.py::test_successful_upgrade_selects_new_profile_only_after_both_live_checks
+FAILED tests/test_deploy.py::test_any_live_guard_failure_preserves_installed_v037_and_selection[2]
+FAILED tests/test_deploy.py::test_smoke_failure_rolls_back_runtime_and_selection
+FAILED tests/test_upgrade.py::test_firmware_upgrade_cannot_enable_until_new_signature_is_loaded
+FAILED tests/test_upgrade.py::test_upgrade_keeps_original_backup_and_restore_contract
+FAILED tests/test_upgrade.py::test_explicit_bus_rollback_restores_exact_v036_and_keeps_readonly
+FAILED tests/test_upgrade.py::test_newly_installed_guarded_dependency_keeps_original_backup
+FAILED tests/test_upgrade.py::test_live_guard_failure_leaves_runtime_and_state_untouched
+FAILED tests/test_upgrade.py::test_failed_post_upgrade_verification_rolls_back_exactly
+FAILED tests/test_upgrade.py::test_interrupted_upgrade_can_restore_mixed_old_and_new_files
+FAILED tests/test_upgrade.py::test_recovery_preserves_user_changes_after_interruption
+11 failed, 479 passed in 63.41s (0:01:03)
+Temporary fault occurred: 0x1
+Temporary fault occurred: 0x1
+Temporary fault occurred: 0x1
+Temporary fault occurred: 0x1

@@ -1,0 +1,15 @@
+Mutation checks (v0.3.15): each line weakens one rule; tests/test_v0315.py must fail.
+firmware: no standby               22 failed, 2 passed, 3 errors in 2.23s
+host: no standby                   10 failed, 17 passed in 7.87s
+firmware: no angle gate            2 failed, 25 passed in 7.58s
+firmware: no grace                 23 failed, 1 passed, 3 errors in 1.69s
+firmware: grace 5 s                2 failed, 25 passed in 7.78s
+firmware: standby with torque      27 passed in 7.85s
+firmware: floor pauses again       18 failed, 9 passed in 7.83s
+speed limit back to 90             3 failed, 24 passed in 7.57s
+firmware: build-up 4               16 failed, 11 passed in 6.63s
+firmware: no standby (compiles)    12 failed, 15 passed in 7.84s
+firmware: grace 1 ms               6 failed, 21 passed in 7.65s
+firmware: standby carries torque   27 passed in 7.56s
+firmware: standby carries torque   28 passed in 7.71s (with the grace test)
+  (survives because two other checks also refuse torque with the request bit clear: the request-off mismatch check and the generic steer_torque_cmd_checks; the test confirms the frame is rejected and the Panda disarms)

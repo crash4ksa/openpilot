@@ -1,0 +1,524 @@
+......................................................................F. [ 19%]
+...................................................FF........F.......... [ 39%]
+................F........F...FFF........................................ [ 59%]
+.............................FF..F........FFF........................... [ 79%]
+.........FFFFFFFF...............F....................................... [ 99%]
+..                                                                       [100%]
+=================================== FAILURES ===================================
+____________ test_cancel_gates_and_no_automatic_resume[condition5] _____________
+
+stack = <bench_stack.Stack object at 0x7f182a0299a0>
+condition = {'speed_kph': 44.9}
+
+    @pytest.mark.parametrize("condition", [{"gear": 0}, {"gear": 7},
+      {"door": True}, {"belt": True},
+      {"mdps_fault": True}, {"speed_kph": 44.9}, {"speed_kph": 90.1}])
+    def test_cancel_gates_and_no_automatic_resume(stack, condition):
+      arm(stack)
+      row = tick(stack, 10, **condition)
+>     assert row["controller"]["applied_counts"] == 0
+E     assert 20 == 0
+
+tests/test_beta.py:54: AssertionError
+____ test_wrong_wiring_or_closed_relay_blocks_tx_and_all_forwarding[0-592] _____
+
+source = 0, address = 592
+
+    @pytest.mark.parametrize('source,address', [(0,0x250), (2,0x4B0), (2,0x248)])
+    def test_wrong_wiring_or_closed_relay_blocks_tx_and_all_forwarding(source,address):
+      s = Stack()
+      arm(s)
+      s.safety.lib.set_safety_mode_cnt(2)
+      data = next(f.dat for f in synthetic_inputs(10) if f.address == address)
+      s.safety.lib.safety_rx_hook(s.safety.packet(address,data,source))
+>     assert s.safety.lib.get_relay_malfunction()
+E     AssertionError: assert False
+E      +  where False = <cdata '_Bool(*)()' 0x7f1842fcee9c>()
+E      +    where <cdata '_Bool(*)()' 0x7f1842fcee9c> = <cffi.api._make_ffi_library.<locals>.FFILibrary object at 0x7f1829cddc70>.get_relay_malfunction
+E      +      where <cffi.api._make_ffi_library.<locals>.FFILibrary object at 0x7f1829cddc70> = <bench_stack.NativeSafety object at 0x7f1829b9ef30>.lib
+E      +        where <bench_stack.NativeSafety object at 0x7f1829b9ef30> = <bench_stack.Stack object at 0x7f182a05e270>.safety
+
+tests/test_bus_topology.py:120: AssertionError
+____ test_wrong_wiring_or_closed_relay_blocks_tx_and_all_forwarding[2-1200] ____
+
+source = 2, address = 1200
+
+    @pytest.mark.parametrize('source,address', [(0,0x250), (2,0x4B0), (2,0x248)])
+    def test_wrong_wiring_or_closed_relay_blocks_tx_and_all_forwarding(source,address):
+      s = Stack()
+      arm(s)
+      s.safety.lib.set_safety_mode_cnt(2)
+      data = next(f.dat for f in synthetic_inputs(10) if f.address == address)
+      s.safety.lib.safety_rx_hook(s.safety.packet(address,data,source))
+>     assert s.safety.lib.get_relay_malfunction()
+E     AssertionError: assert False
+E      +  where False = <cdata '_Bool(*)()' 0x7f1840ca0e9c>()
+E      +    where <cdata '_Bool(*)()' 0x7f1840ca0e9c> = <cffi.api._make_ffi_library.<locals>.FFILibrary object at 0x7f1829dc1310>.get_relay_malfunction
+E      +      where <cffi.api._make_ffi_library.<locals>.FFILibrary object at 0x7f1829dc1310> = <bench_stack.NativeSafety object at 0x7f1829dc32c0>.lib
+E      +        where <bench_stack.NativeSafety object at 0x7f1829dc32c0> = <bench_stack.Stack object at 0x7f1829cdeb40>.safety
+
+tests/test_bus_topology.py:120: AssertionError
+_____ test_closed_relay_startup_angle_source_can_recover_before_engagement _____
+
+    def test_closed_relay_startup_angle_source_can_recover_before_engagement():
+      s = Stack()
+      # Early closed-relay duplicate is visible on CAR. MDPS then becomes isolated.
+      s.tick(synthetic_inputs(0,gear=0,brake=True),1_000_000_000)
+      for i in range(1,40):
+        frames = [CanData(f.address,f.dat,2 if f.address==0x2B0 else f.src)
+                  for f in synthetic_inputs(i,button=i==30)]
+        row = s.tick(frames,1_000_000_000+i*10_000_000,desired_curvature=-.002)
+      assert s.ci.hg_rx_router.angle_bus == 2
+>     assert row['controller']['armed'] and row['c_controls_allowed']
+E     assert (True and False)
+
+tests/test_bus_topology.py:176: AssertionError
+__________ test_braking_continues_lateral_and_keeps_true_brake_state ___________
+
+    def test_braking_continues_lateral_and_keeps_true_brake_state():
+      s = Stack()
+      arm(s)
+      rows = [tick(s, i, brake=True) for i in range(10, 100)]
+      assert s.ci.CS.out.brakePressed
+      assert not s.ci.CS.out.vehicleSensorsInvalid
+>     assert all(r['c_controls_allowed'] and r['controller']['armed'] for r in rows)
+E     assert False
+E      +  where False = all(<generator object test_braking_continues_lateral_and_keeps_true_brake_state.<locals>.<genexpr> at 0x7f1829fd31d0>)
+
+tests/test_driver_pause.py:29: AssertionError
+_____ test_real_cancel_during_driver_pause_never_auto_resumes[condition5] ______
+
+condition = {'speed_kph': 44.9}
+
+    @pytest.mark.parametrize('condition', [{'button': True}, {'door': True}, {'belt': True},
+                                        {'mdps_fault': True}, {'gear': 7}, {'speed_kph': 44.9}])
+    def test_real_cancel_during_driver_pause_never_auto_resumes(condition):
+      s = Stack()
+      arm(s)
+      tick(s, 10, driver=150)
+      row = tick(s, 11, driver=150, **condition)
+>     assert not row['controller']['armed'] and row['controller']['applied_counts'] == 0
+E     assert (not True)
+
+tests/test_driver_pause.py:82: AssertionError
+_____ test_explicit_lkas_enable_with_driver_override_starts_at_zero[True] ______
+
+brake = True
+
+    @pytest.mark.parametrize('brake', [False, True])
+    def test_explicit_lkas_enable_with_driver_override_starts_at_zero(brake):
+      s = Stack()
+      rows = [tick(s, i, driver=150, brake=brake, button=i==5) for i in range(20)]
+>     assert rows[-1]['controller']['armed'] and rows[-1]['c_controls_allowed']
+E     assert (True and False)
+
+tests/test_driver_pause.py:125: AssertionError
+_ test_async_brake_edges_tolerated_but_persistent_disagreement_cancels[False] __
+
+disagree = False
+
+    @pytest.mark.parametrize('disagree', [False, True])
+    def test_async_brake_edges_tolerated_but_persistent_disagreement_cancels(disagree):
+      s = Stack()
+      arm(s)
+      rows = []
+      for i in range(10, 20):
+        frames = synthetic_inputs(i, brake=True)
+        if disagree or i < 13:
+          frames = [CanData(f.address, bytes(8) if f.address == 0x430 else f.dat, f.src) for f in frames]
+        rows.append(s.tick(frames, 1_000_000_000+i*10_000_000, desired_curvature=-0.002))
+      assert rows[-1]['controller']['armed'] is (not disagree)
+>     assert rows[-1]['c_controls_allowed'] is (not disagree)
+E     assert False is not False
+
+tests/test_driver_pause.py:141: AssertionError
+__ test_async_brake_edges_tolerated_but_persistent_disagreement_cancels[True] __
+
+disagree = True
+
+    @pytest.mark.parametrize('disagree', [False, True])
+    def test_async_brake_edges_tolerated_but_persistent_disagreement_cancels(disagree):
+      s = Stack()
+      arm(s)
+      rows = []
+      for i in range(10, 20):
+        frames = synthetic_inputs(i, brake=True)
+        if disagree or i < 13:
+          frames = [CanData(f.address, bytes(8) if f.address == 0x430 else f.dat, f.src) for f in frames]
+        rows.append(s.tick(frames, 1_000_000_000+i*10_000_000, desired_curvature=-0.002))
+      assert rows[-1]['controller']['armed'] is (not disagree)
+      assert rows[-1]['c_controls_allowed'] is (not disagree)
+      assert s.ci.CS.out.brakePressed
+>     all_accepted(rows)
+
+tests/test_driver_pause.py:143: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+rows = [{'time_ns': 1100000000, 'speed_kph': 59.99999771118164, 'angle_deg': 0.0, 'desired_curvature': -0.002, ...}, {'time_n......}, {'time_ns': 1150000000, 'speed_kph': 59.99999771118164, 'angle_deg': 0.0, 'desired_curvature': -0.002, ...}, ...]
+
+    def all_accepted(rows):
+>     assert all(f['c_safety_accepted'] for row in rows for f in row['frames'])
+E     assert False
+E      +  where False = all(<generator object all_accepted.<locals>.<genexpr> at 0x7f1829b17140>)
+
+tests/test_driver_pause.py:20: AssertionError
+___ test_recorded_brake_and_driver_edges_preserve_session_in_v036[episode0] ____
+
+traced = <bench_stack.Stack object at 0x7f1829c715e0>
+episode = {'t_echo': 93.941487465, 't_send': 93.93939835, 'n': 2, 'gap_ms': 9.805937, ...}
+
+    @pytest.mark.parametrize('episode', [e for e in RECORDED['episodes'] if e['classification'] != 'no_observed_input_cancel_native_reason_unknown'])
+    def test_recorded_brake_and_driver_edges_preserve_session_in_v036(traced, episode):
+      # This is an isolated edge replay after normal synthetic arming, not a full
+      # recreation of missing hardware timestamps. Payloads below are recorded.
+      s = traced.safety
+      s.lib.set_timer(1_099_000)
+      if episode['classification'] == 'brake_input_precedes_rejection':
+        frame = next(f for f in episode['latest_raw_before_rejection'] if f['bus']==0 and f['id']==0x329)
+      else:
+        frame = next(f for f in episode['latest_raw_before_rejection'] if f['bus']==0 and f['id']==0x250)
+        count = bytes.fromhex(frame['data'])[2] & 15
+        s.lib.seed_rx_counter(0, (count-1)&15)
+      assert s.lib.safety_rx_hook(s.packet(frame['id'], bytes.fromhex(frame['data']), 2 if frame['id'] == 0x250 else 0))
+>     assert s.lib.get_controls_allowed()
+E     AssertionError: assert False
+E      +  where False = <cdata '_Bool(*)()' 0x7f1840c17e17>()
+E      +    where <cdata '_Bool(*)()' 0x7f1840c17e17> = <cffi.api._make_ffi_library.<locals>.FFILibrary object at 0x7f1829b1d3a0>.get_controls_allowed
+E      +      where <cffi.api._make_ffi_library.<locals>.FFILibrary object at 0x7f1829b1d3a0> = <bench_stack.NativeSafety object at 0x7f1829c5c710>.lib
+
+tests/test_native_trace.py:96: AssertionError
+___ test_recorded_brake_and_driver_edges_preserve_session_in_v036[episode1] ____
+
+traced = <bench_stack.Stack object at 0x7f182a029bb0>
+episode = {'t_echo': 123.722151776, 't_send': 123.71921912, 'n': 2, 'gap_ms': 9.756563, ...}
+
+    @pytest.mark.parametrize('episode', [e for e in RECORDED['episodes'] if e['classification'] != 'no_observed_input_cancel_native_reason_unknown'])
+    def test_recorded_brake_and_driver_edges_preserve_session_in_v036(traced, episode):
+      # This is an isolated edge replay after normal synthetic arming, not a full
+      # recreation of missing hardware timestamps. Payloads below are recorded.
+      s = traced.safety
+      s.lib.set_timer(1_099_000)
+      if episode['classification'] == 'brake_input_precedes_rejection':
+        frame = next(f for f in episode['latest_raw_before_rejection'] if f['bus']==0 and f['id']==0x329)
+      else:
+        frame = next(f for f in episode['latest_raw_before_rejection'] if f['bus']==0 and f['id']==0x250)
+        count = bytes.fromhex(frame['data'])[2] & 15
+        s.lib.seed_rx_counter(0, (count-1)&15)
+      assert s.lib.safety_rx_hook(s.packet(frame['id'], bytes.fromhex(frame['data']), 2 if frame['id'] == 0x250 else 0))
+>     assert s.lib.get_controls_allowed()
+E     AssertionError: assert False
+E      +  where False = <cdata '_Bool(*)()' 0x7f184394ee17>()
+E      +    where <cdata '_Bool(*)()' 0x7f184394ee17> = <cffi.api._make_ffi_library.<locals>.FFILibrary object at 0x7f1829b748f0>.get_controls_allowed
+E      +      where <cffi.api._make_ffi_library.<locals>.FFILibrary object at 0x7f1829b748f0> = <bench_stack.NativeSafety object at 0x7f1829b77e90>.lib
+
+tests/test_native_trace.py:96: AssertionError
+_ test_native_acceptance_matches_v035_outside_changed_brake_driver_speed_cases _
+
+tmp_path = PosixPath('/tmp/pytest-of-agent/pytest-6/test_native_acceptance_matches0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f1829b751f0>
+
+    def test_native_acceptance_matches_v035_outside_changed_brake_driver_speed_cases(tmp_path, monkeypatch):
+      # Compile both actual policies and run identical time/RX/TX input sequences.
+      # No vehicle/transport model is claimed. Normal >=8 ms intervals, input
+      # interlocks and malformed requests retain the previous decisions.
+      shutil.copytree(ROOT/'opendbc_repo', tmp_path/'opendbc_repo')
+      path = Path('opendbc_repo/opendbc/safety/modes/hyundai_hg.h')
+      shutil.copyfile(ROOT/'previous_payload'/path, tmp_path/path)
+      shutil.copyfile(ROOT/'previous_payload/opendbc_repo/opendbc/safety/safety.h', tmp_path/'opendbc_repo/opendbc/safety/safety.h')
+      new = NativeSafety()
+      monkeypatch.setattr(bench_stack, 'ROOT', tmp_path)
+      old = NativeSafety()
+      rng = random.Random(27)
+      now, tx_count = 1_000_000, 0
+      for i in range(700):
+        now += rng.choice([8000, 10000, 10000, 11000, 110000])
+        # Compare outside the intentionally changed 30..55 km/h region.
+        inputs = synthetic_inputs(i, speed_kph=rng.choice([29, 60, 60, 60, 91]),
+                                  button=(i%30 == 5), driver=rng.choice([0, 0, 30]),
+                                  brake=False)
+        for s in (new, old): s.lib.set_timer(now)
+        for frame in inputs:
+          old_bus = 0 if frame.address == 0x250 else 2 if frame.address in (0x248, 0x508) else frame.src
+          results = [bool(old.lib.safety_rx_hook(old.packet(frame.address, frame.dat, old_bus))),
+                     bool(new.lib.safety_rx_hook(new.packet(frame.address, frame.dat, frame.src)))]
+          assert results[0] == results[1]
+          assert old.lib.get_controls_allowed() == new.lib.get_controls_allowed()
+        active = rng.choice([False, False, True])
+        torque = rng.choice([0, 1, -1, 4, 384]) if active else 0
+        data = pack_request(bytes.fromhex('00040004'), torque, active, tx_count&15)
+        tx_count += 1
+        results = [bool(old.lib.safety_tx_hook(old.packet(0x248, data, 0))),
+                   bool(new.lib.safety_tx_hook(new.packet(0x248, data, 2)))]
+>       assert results[0] == results[1]
+E       assert False == True
+
+tests/test_native_trace.py:147: AssertionError
+____________ test_actual_loop_handles_frames_arriving_during_drain _____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f1829a3d940>
+tmp_path = PosixPath('/tmp/pytest-of-agent/pytest-6/test_actual_loop_handles_frame0')
+capsys = <_pytest.capture.CaptureFixture object at 0x7f1829a3cd70>
+
+    def test_actual_loop_handles_frames_arriving_during_drain(monkeypatch, tmp_path, capsys):
+      new = run_reader(ROOT/'trace_idle.py', monkeypatch, tmp_path/'new', None, capsys)
+>     assert new['result'] == 'NO_NATIVE_REJECTION_CAPTURED' and new['seconds'] >= 10
+E     AssertionError: assert ('STOP' == 'NO_NATIVE_REJECTION_CAPTURED'
+E       
+E       - NO_NATIVE_REJECTION_CAPTURED
+E       + STOP)
+
+tests/test_reader.py:122: AssertionError
+_ test_actual_new_loop_still_stops_for_real_staleness_and_invalid_dlc[stale-Stale CAN0 0x4B0] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f1829a3d1f0>
+tmp_path = PosixPath('/tmp/pytest-of-agent/pytest-6/test_actual_new_loop_still_sto0')
+capsys = <_pytest.capture.CaptureFixture object at 0x7f1829a3dc10>
+fault = 'stale', prefix = 'Stale CAN0 0x4B0'
+
+    @pytest.mark.parametrize('fault,prefix', [('stale', 'Stale CAN0 0x4B0'), ('dlc', 'Invalid DLC CAN0 0x4B0')])
+    def test_actual_new_loop_still_stops_for_real_staleness_and_invalid_dlc(monkeypatch, tmp_path, capsys, fault, prefix):
+      new = run_reader(ROOT/'trace_idle.py', monkeypatch, tmp_path, fault, capsys)
+>     assert new['result'] == 'STOP' and new['reason'].startswith(prefix)
+E     AssertionError: assert ('STOP' == 'STOP'
+E       
+E         STOP and False)
+E      +  where False = <built-in method startswith of str object at 0x7f184340aa30>('Stale CAN0 0x4B0')
+E      +    where <built-in method startswith of str object at 0x7f184340aa30> = 'Expected DOS / hyundaiHgExperimental / 4480.'.startswith
+
+tests/test_reader.py:130: AssertionError
+_ test_actual_new_loop_still_stops_for_real_staleness_and_invalid_dlc[dlc-Invalid DLC CAN0 0x4B0] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f1829a3e120>
+tmp_path = PosixPath('/tmp/pytest-of-agent/pytest-6/test_actual_new_loop_still_sto1')
+capsys = <_pytest.capture.CaptureFixture object at 0x7f1829c2e120>
+fault = 'dlc', prefix = 'Invalid DLC CAN0 0x4B0'
+
+    @pytest.mark.parametrize('fault,prefix', [('stale', 'Stale CAN0 0x4B0'), ('dlc', 'Invalid DLC CAN0 0x4B0')])
+    def test_actual_new_loop_still_stops_for_real_staleness_and_invalid_dlc(monkeypatch, tmp_path, capsys, fault, prefix):
+      new = run_reader(ROOT/'trace_idle.py', monkeypatch, tmp_path, fault, capsys)
+>     assert new['result'] == 'STOP' and new['reason'].startswith(prefix)
+E     AssertionError: assert ('STOP' == 'STOP'
+E       
+E         STOP and False)
+E      +  where False = <built-in method startswith of str object at 0x7f1829d81dd0>('Invalid DLC CAN0 0x4B0')
+E      +    where <built-in method startswith of str object at 0x7f1829d81dd0> = 'Expected DOS / hyundaiHgExperimental / 4480.'.startswith
+
+tests/test_reader.py:130: AssertionError
+__________ test_50_45kmh_params_events_and_controlsd_agree[44.9-True] __________
+
+speed = 44.9, below = True
+
+    @pytest.mark.parametrize('speed,below', [(44.9, True), (45.0, False), (45.1, False), (49.9, False), (50.0, False)])
+    def test_50_45kmh_params_events_and_controlsd_agree(speed, below):
+      import textwrap
+      stack = Stack()
+      cp = stack.ci.CP
+>     assert cp.minEnableSpeed == pytest.approx(50/3.6)
+E     assert 0.0 == 13.88888888888889 ± 1.4e-05
+E       
+E       comparison failed
+E       Obtained: 0.0
+E       Expected: 13.88888888888889 ± 1.4e-05
+
+tests/test_timing.py:241: AssertionError
+_________ test_50_45kmh_params_events_and_controlsd_agree[45.0-False] __________
+
+speed = 45.0, below = False
+
+    @pytest.mark.parametrize('speed,below', [(44.9, True), (45.0, False), (45.1, False), (49.9, False), (50.0, False)])
+    def test_50_45kmh_params_events_and_controlsd_agree(speed, below):
+      import textwrap
+      stack = Stack()
+      cp = stack.ci.CP
+>     assert cp.minEnableSpeed == pytest.approx(50/3.6)
+E     assert 0.0 == 13.88888888888889 ± 1.4e-05
+E       
+E       comparison failed
+E       Obtained: 0.0
+E       Expected: 13.88888888888889 ± 1.4e-05
+
+tests/test_timing.py:241: AssertionError
+_________ test_50_45kmh_params_events_and_controlsd_agree[45.1-False] __________
+
+speed = 45.1, below = False
+
+    @pytest.mark.parametrize('speed,below', [(44.9, True), (45.0, False), (45.1, False), (49.9, False), (50.0, False)])
+    def test_50_45kmh_params_events_and_controlsd_agree(speed, below):
+      import textwrap
+      stack = Stack()
+      cp = stack.ci.CP
+>     assert cp.minEnableSpeed == pytest.approx(50/3.6)
+E     assert 0.0 == 13.88888888888889 ± 1.4e-05
+E       
+E       comparison failed
+E       Obtained: 0.0
+E       Expected: 13.88888888888889 ± 1.4e-05
+
+tests/test_timing.py:241: AssertionError
+_________ test_50_45kmh_params_events_and_controlsd_agree[49.9-False] __________
+
+speed = 49.9, below = False
+
+    @pytest.mark.parametrize('speed,below', [(44.9, True), (45.0, False), (45.1, False), (49.9, False), (50.0, False)])
+    def test_50_45kmh_params_events_and_controlsd_agree(speed, below):
+      import textwrap
+      stack = Stack()
+      cp = stack.ci.CP
+>     assert cp.minEnableSpeed == pytest.approx(50/3.6)
+E     assert 0.0 == 13.88888888888889 ± 1.4e-05
+E       
+E       comparison failed
+E       Obtained: 0.0
+E       Expected: 13.88888888888889 ± 1.4e-05
+
+tests/test_timing.py:241: AssertionError
+_________ test_50_45kmh_params_events_and_controlsd_agree[50.0-False] __________
+
+speed = 50.0, below = False
+
+    @pytest.mark.parametrize('speed,below', [(44.9, True), (45.0, False), (45.1, False), (49.9, False), (50.0, False)])
+    def test_50_45kmh_params_events_and_controlsd_agree(speed, below):
+      import textwrap
+      stack = Stack()
+      cp = stack.ci.CP
+>     assert cp.minEnableSpeed == pytest.approx(50/3.6)
+E     assert 0.0 == 13.88888888888889 ± 1.4e-05
+E       
+E       comparison failed
+E       Obtained: 0.0
+E       Expected: 13.88888888888889 ± 1.4e-05
+
+tests/test_timing.py:241: AssertionError
+_____ test_measured_payload_and_gap_after_explicit_normal_priming[sample0] _____
+
+tmp_path = PosixPath('/tmp/pytest-of-agent/pytest-6/test_measured_payload_and_gap_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f1829aa06e0>
+sample = {'interval_us': 6875, 'data': '00040206', 'previous_counter': 7, 'timing_credit_us': 500}
+
+    @pytest.mark.parametrize('sample', MEASURED['rows'])
+    def test_measured_payload_and_gap_after_explicit_normal_priming(tmp_path, monkeypatch, sample):
+      # The raw gap/payload/counter below are measured. Earlier intervals are NOT
+      # in the supplied text; four 10 ms priming requests are explicit stimuli.
+      shutil.copytree(ROOT/'opendbc_repo', tmp_path/'opendbc_repo')
+      path = Path('opendbc_repo/opendbc/safety/modes/hyundai_hg.h')
+      shutil.copyfile(ROOT/'previous_payload'/path, tmp_path/path)
+      shutil.copyfile(ROOT/'previous_payload/opendbc_repo/opendbc/safety/safety.h',tmp_path/'opendbc_repo/opendbc/safety/safety.h')
+      new = NativeSafety()
+      monkeypatch.setattr(bench_stack, 'ROOT', tmp_path)
+      old = NativeSafety()
+      for s in (old, new):
+        s.lib.set_timer(1_000_000)
+        for f in synthetic_inputs(0, speed_kph=0, gear=0, brake=True, driver=1):
+          bus = (0 if f.address == 0x250 else 2 if f.address in (0x248,0x508) else f.src) if s is old else f.src
+          assert s.lib.safety_rx_hook(s.packet(f.address, f.dat, bus))
+        count = sample['previous_counter']
+        for i in range(4):
+>         assert send(s, 1_000_000+i*10_000, count-3+i,bus=0 if s is old else 2)
+E         assert False
+E          +  where False = send(<bench_stack.NativeSafety object at 0x7f182a029940>, (1000000 + (0 * 10000)), ((7 - 3) + 0), bus=0)
+
+tests/test_timing_credit.py:64: AssertionError
+_____ test_measured_payload_and_gap_after_explicit_normal_priming[sample1] _____
+
+tmp_path = PosixPath('/tmp/pytest-of-agent/pytest-6/test_measured_payload_and_gap_1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f1829aa29c0>
+sample = {'interval_us': 7023, 'data': '00040105', 'previous_counter': 3, 'timing_credit_us': 500}
+
+    @pytest.mark.parametrize('sample', MEASURED['rows'])
+    def test_measured_payload_and_gap_after_explicit_normal_priming(tmp_path, monkeypatch, sample):
+      # The raw gap/payload/counter below are measured. Earlier intervals are NOT
+      # in the supplied text; four 10 ms priming requests are explicit stimuli.
+      shutil.copytree(ROOT/'opendbc_repo', tmp_path/'opendbc_repo')
+      path = Path('opendbc_repo/opendbc/safety/modes/hyundai_hg.h')
+      shutil.copyfile(ROOT/'previous_payload'/path, tmp_path/path)
+      shutil.copyfile(ROOT/'previous_payload/opendbc_repo/opendbc/safety/safety.h',tmp_path/'opendbc_repo/opendbc/safety/safety.h')
+      new = NativeSafety()
+      monkeypatch.setattr(bench_stack, 'ROOT', tmp_path)
+      old = NativeSafety()
+      for s in (old, new):
+        s.lib.set_timer(1_000_000)
+        for f in synthetic_inputs(0, speed_kph=0, gear=0, brake=True, driver=1):
+          bus = (0 if f.address == 0x250 else 2 if f.address in (0x248,0x508) else f.src) if s is old else f.src
+          assert s.lib.safety_rx_hook(s.packet(f.address, f.dat, bus))
+        count = sample['previous_counter']
+        for i in range(4):
+>         assert send(s, 1_000_000+i*10_000, count-3+i,bus=0 if s is old else 2)
+E         assert False
+E          +  where False = send(<bench_stack.NativeSafety object at 0x7f1829ca2330>, (1000000 + (0 * 10000)), ((3 - 3) + 0), bus=0)
+
+tests/test_timing_credit.py:64: AssertionError
+_____ test_measured_payload_and_gap_after_explicit_normal_priming[sample2] _____
+
+tmp_path = PosixPath('/tmp/pytest-of-agent/pytest-6/test_measured_payload_and_gap_2')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f1829ca0170>
+sample = {'interval_us': 6220, 'data': '00840185', 'previous_counter': 5, 'timing_credit_us': 500}
+
+    @pytest.mark.parametrize('sample', MEASURED['rows'])
+    def test_measured_payload_and_gap_after_explicit_normal_priming(tmp_path, monkeypatch, sample):
+      # The raw gap/payload/counter below are measured. Earlier intervals are NOT
+      # in the supplied text; four 10 ms priming requests are explicit stimuli.
+      shutil.copytree(ROOT/'opendbc_repo', tmp_path/'opendbc_repo')
+      path = Path('opendbc_repo/opendbc/safety/modes/hyundai_hg.h')
+      shutil.copyfile(ROOT/'previous_payload'/path, tmp_path/path)
+      shutil.copyfile(ROOT/'previous_payload/opendbc_repo/opendbc/safety/safety.h',tmp_path/'opendbc_repo/opendbc/safety/safety.h')
+      new = NativeSafety()
+      monkeypatch.setattr(bench_stack, 'ROOT', tmp_path)
+      old = NativeSafety()
+      for s in (old, new):
+        s.lib.set_timer(1_000_000)
+        for f in synthetic_inputs(0, speed_kph=0, gear=0, brake=True, driver=1):
+          bus = (0 if f.address == 0x250 else 2 if f.address in (0x248,0x508) else f.src) if s is old else f.src
+          assert s.lib.safety_rx_hook(s.packet(f.address, f.dat, bus))
+        count = sample['previous_counter']
+        for i in range(4):
+>         assert send(s, 1_000_000+i*10_000, count-3+i,bus=0 if s is old else 2)
+E         assert False
+E          +  where False = send(<bench_stack.NativeSafety object at 0x7f1829ca2c30>, (1000000 + (0 * 10000)), ((5 - 3) + 0), bus=0)
+
+tests/test_timing_credit.py:64: AssertionError
+_ test_short_interval_does_not_restore_permission_after_rx_cancel[condition0] __
+
+condition = {'speed_kph': 44.9}
+
+    @pytest.mark.parametrize('condition', [{'speed_kph':44.9},
+                                         {'speed_kph':90.1},{'gear':0},{'door':True},{'belt':True},{'mdps_fault':True}])
+    def test_short_interval_does_not_restore_permission_after_rx_cancel(condition):
+      stack=Stack();arm(stack)
+      s=stack.safety;h=stack.ci.CS.hg
+      s.lib.set_timer(1_097_000)
+      for f in synthetic_inputs(10,**condition):s.lib.safety_rx_hook(s.packet(f.address,f.dat,f.src))
+>     assert not s.lib.get_controls_allowed()
+E     AssertionError: assert not True
+E      +  where True = <cdata '_Bool(*)()' 0x7f182aae9e17>()
+E      +    where <cdata '_Bool(*)()' 0x7f182aae9e17> = <cffi.api._make_ffi_library.<locals>.FFILibrary object at 0x7f1829dc1100>.get_controls_allowed
+E      +      where <cffi.api._make_ffi_library.<locals>.FFILibrary object at 0x7f1829dc1100> = <bench_stack.NativeSafety object at 0x7f1829dc0080>.lib
+
+tests/test_timing_credit.py:187: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_beta.py::test_cancel_gates_and_no_automatic_resume[condition5]
+FAILED tests/test_bus_topology.py::test_wrong_wiring_or_closed_relay_blocks_tx_and_all_forwarding[0-592]
+FAILED tests/test_bus_topology.py::test_wrong_wiring_or_closed_relay_blocks_tx_and_all_forwarding[2-1200]
+FAILED tests/test_bus_topology.py::test_closed_relay_startup_angle_source_can_recover_before_engagement
+FAILED tests/test_driver_pause.py::test_braking_continues_lateral_and_keeps_true_brake_state
+FAILED tests/test_driver_pause.py::test_real_cancel_during_driver_pause_never_auto_resumes[condition5]
+FAILED tests/test_driver_pause.py::test_explicit_lkas_enable_with_driver_override_starts_at_zero[True]
+FAILED tests/test_driver_pause.py::test_async_brake_edges_tolerated_but_persistent_disagreement_cancels[False]
+FAILED tests/test_driver_pause.py::test_async_brake_edges_tolerated_but_persistent_disagreement_cancels[True]
+FAILED tests/test_native_trace.py::test_recorded_brake_and_driver_edges_preserve_session_in_v036[episode0]
+FAILED tests/test_native_trace.py::test_recorded_brake_and_driver_edges_preserve_session_in_v036[episode1]
+FAILED tests/test_native_trace.py::test_native_acceptance_matches_v035_outside_changed_brake_driver_speed_cases
+FAILED tests/test_reader.py::test_actual_loop_handles_frames_arriving_during_drain
+FAILED tests/test_reader.py::test_actual_new_loop_still_stops_for_real_staleness_and_invalid_dlc[stale-Stale CAN0 0x4B0]
+FAILED tests/test_reader.py::test_actual_new_loop_still_stops_for_real_staleness_and_invalid_dlc[dlc-Invalid DLC CAN0 0x4B0]
+FAILED tests/test_timing.py::test_50_45kmh_params_events_and_controlsd_agree[44.9-True]
+FAILED tests/test_timing.py::test_50_45kmh_params_events_and_controlsd_agree[45.0-False]
+FAILED tests/test_timing.py::test_50_45kmh_params_events_and_controlsd_agree[45.1-False]
+FAILED tests/test_timing.py::test_50_45kmh_params_events_and_controlsd_agree[49.9-False]
+FAILED tests/test_timing.py::test_50_45kmh_params_events_and_controlsd_agree[50.0-False]
+FAILED tests/test_timing_credit.py::test_measured_payload_and_gap_after_explicit_normal_priming[sample0]
+FAILED tests/test_timing_credit.py::test_measured_payload_and_gap_after_explicit_normal_priming[sample1]
+FAILED tests/test_timing_credit.py::test_measured_payload_and_gap_after_explicit_normal_priming[sample2]
+FAILED tests/test_timing_credit.py::test_short_interval_does_not_restore_permission_after_rx_cancel[condition0]
+24 failed, 338 passed in 79.06s (0:01:19)
+Temporary fault occurred: 0x1
+Temporary fault occurred: 0x1

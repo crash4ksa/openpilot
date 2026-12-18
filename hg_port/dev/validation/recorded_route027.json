@@ -1,0 +1,708 @@
+{
+  "source_zip": "HG_Full_Log_001(1).zip",
+  "source_sha256": "34cdc0378c1bf6d8421f708e4209a2309de0c150dcc3eee83e0143794fe2e77b",
+  "route": "00000027--b3474f9878",
+  "segments": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "base_host_log_mono_time_ns": 639642713921,
+  "scope": "Full available rlog/qlog files; final active segment has a truncated last event. Valid prefix retained.",
+  "native_hook_timestamps_recorded": false,
+  "sendcan_requests": 36723,
+  "rejected_echoes": 61,
+  "inactive_zero_rejected_echoes": 48,
+  "inactive_zero_rejected_after_startup_3s": 43,
+  "minimum_sendcan_publication_gap_ms": 9.634739,
+  "sendcan_gaps_below_8ms": 0,
+  "mdps_250_fault_samples": 0,
+  "gas_override_events": 0,
+  "gas_pressed_carstate_samples_while_enabled": 205,
+  "late_calibration_invalid": [
+    [
+      336.975219,
+      "Calibration Invalid",
+      "Remount Device (Pitch: 0.7\u00b0, Yaw: 4.0\u00b0)"
+    ]
+  ],
+  "episodes": [
+    {
+      "t_echo": 84.431534187,
+      "t_send": 84.420727624,
+      "n": 3,
+      "gap_ms": 9.782135,
+      "first": {
+        "hex": "0854005c",
+        "torque": 8,
+        "active": true,
+        "flag13": false,
+        "counter": 1,
+        "reserved": 0,
+        "checksum_ok": true
+      },
+      "previous": {
+        "hex": "0814001c",
+        "torque": 8,
+        "active": true,
+        "flag13": false,
+        "counter": 0,
+        "reserved": 0,
+        "checksum_ok": true
+      },
+      "speed": 59.65507507324219,
+      "driver": 0.0,
+      "brake": false,
+      "gas": false,
+      "prior_ack": {
+        "t": 84.421836687,
+        "hex": "0814001c",
+        "torque": 8,
+        "active": true,
+        "flag13": false,
+        "counter": 0,
+        "reserved": 0,
+        "checksum_ok": true
+      },
+      "near_cancel": true,
+      "ordered_raw_state": {
+        "engine_brake_state": 1,
+        "abs_brake": false,
+        "driver_counts": 0,
+        "mdps_fault_bits": 0,
+        "gear_raw": 5,
+        "min_wheel_kph": 59.6875,
+        "max_wheel_kph": 59.8125
+      },
+      "raw_batch_position": 0,
+      "classification": "no_observed_input_cancel_native_reason_unknown",
+      "latest_raw_before_rejection": [
+        {
+          "bus": 0,
+          "id": 592,
+          "data": "00240327",
+          "host_batch_age_us": 9697
+        },
+        {
+          "bus": 0,
+          "id": 688,
+          "data": "1500000774",
+          "host_batch_age_us": 9697
+        },
+        {
+          "bus": 0,
+          "id": 1200,
+          "data": "76077a477a077707",
+          "host_batch_age_us": 9697
+        },
+        {
+          "bus": 0,
+          "id": 809,
+          "data": "e5bd770c1126001e",
+          "host_batch_age_us": 9697
+        },
+        {
+          "bus": 0,
+          "id": 1072,
+          "data": "d0e33800d0031600",
+          "host_batch_age_us": 19228
+        },
+        {
+          "bus": 0,
+          "id": 1435,
+          "data": "0005000000000074",
+          "host_batch_age_us": 19228
+        },
+        {
+          "bus": 0,
+          "id": 1680,
+          "data": "03000000a0002c00",
+          "host_batch_age_us": 89587
+        },
+        {
+          "bus": 0,
+          "id": 80,
+          "data": "00030003",
+          "host_batch_age_us": 59385
+        },
+        {
+          "bus": 2,
+          "id": 584,
+          "data": "00640367",
+          "host_batch_age_us": 9697
+        },
+        {
+          "bus": 2,
+          "id": 1288,
+          "data": "3c40600000",
+          "host_batch_age_us": 39990
+        }
+      ]
+    },
+    {
+      "t_echo": 93.941487465,
+      "t_send": 93.93939835,
+      "n": 2,
+      "gap_ms": 9.805937,
+      "first": {
+        "hex": "ea53023f",
+        "torque": -22,
+        "active": true,
+        "flag13": false,
+        "counter": 9,
+        "reserved": 0,
+        "checksum_ok": true
+      },
+      "previous": {
+        "hex": "e81302fd",
+        "torque": -24,
+        "active": true,
+        "flag13": false,
+        "counter": 8,
+        "reserved": 0,
+        "checksum_ok": true
+      },
+      "speed": 53.40823173522949,
+      "driver": -4.0,
+      "brake": false,
+      "gas": false,
+      "prior_ack": {
+        "t": 93.931695277,
+        "hex": "e81302fd",
+        "torque": -24,
+        "active": true,
+        "flag13": false,
+        "counter": 8,
+        "reserved": 0,
+        "checksum_ok": true
+      },
+      "near_cancel": true,
+      "ordered_raw_state": {
+        "engine_brake_state": 2,
+        "abs_brake": false,
+        "driver_counts": 3,
+        "mdps_fault_bits": 0,
+        "gear_raw": 5,
+        "min_wheel_kph": 53.34375,
+        "max_wheel_kph": 54.78125
+      },
+      "raw_batch_position": 18,
+      "classification": "brake_input_precedes_rejection",
+      "latest_raw_before_rejection": [
+        {
+          "bus": 0,
+          "id": 592,
+          "data": "03240b32",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 0,
+          "id": 688,
+          "data": "04000007fc",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 0,
+          "id": 1200,
+          "data": "ab06ad06c106d906",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 0,
+          "id": 809,
+          "data": "84be770c1225001e",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 0,
+          "id": 1072,
+          "data": "cb633800cb031a00",
+          "host_batch_age_us": 9792
+        },
+        {
+          "bus": 0,
+          "id": 1435,
+          "data": "00050000000000b0",
+          "host_batch_age_us": 29974
+        },
+        {
+          "bus": 0,
+          "id": 1680,
+          "data": "03000000a0002c00",
+          "host_batch_age_us": 9792
+        },
+        {
+          "bus": 0,
+          "id": 80,
+          "data": "00030003",
+          "host_batch_age_us": 169244
+        },
+        {
+          "bus": 2,
+          "id": 584,
+          "data": "00640165",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 2,
+          "id": 1288,
+          "data": "3cc0600000",
+          "host_batch_age_us": 49438
+        }
+      ]
+    },
+    {
+      "t_echo": 119.12211709,
+      "t_send": 119.120085528,
+      "n": 2,
+      "gap_ms": 9.731615,
+      "first": {
+        "hex": "ffd303d5",
+        "torque": -1,
+        "active": true,
+        "flag13": false,
+        "counter": 15,
+        "reserved": 0,
+        "checksum_ok": true
+      },
+      "previous": {
+        "hex": "00940397",
+        "torque": 0,
+        "active": true,
+        "flag13": false,
+        "counter": 14,
+        "reserved": 0,
+        "checksum_ok": true
+      },
+      "speed": 56.61455726623535,
+      "driver": -7.0,
+      "brake": false,
+      "gas": true,
+      "prior_ack": {
+        "t": 119.111604382,
+        "hex": "fb530351",
+        "torque": -5,
+        "active": true,
+        "flag13": false,
+        "counter": 13,
+        "reserved": 0,
+        "checksum_ok": true
+      },
+      "near_cancel": true,
+      "ordered_raw_state": {
+        "engine_brake_state": 1,
+        "abs_brake": false,
+        "driver_counts": -23,
+        "mdps_fault_bits": 0,
+        "gear_raw": 5,
+        "min_wheel_kph": 56.3125,
+        "max_wheel_kph": 56.8125
+      },
+      "raw_batch_position": 18,
+      "classification": "no_observed_input_cancel_native_reason_unknown",
+      "latest_raw_before_rejection": [
+        {
+          "bus": 0,
+          "id": 592,
+          "data": "e923010d",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 0,
+          "id": 688,
+          "data": "1100010742",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 0,
+          "id": 1200,
+          "data": "1a4717c711070a07",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 0,
+          "id": 809,
+          "data": "84bc770c1124091e",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 0,
+          "id": 1072,
+          "data": "eda33800ed031e00",
+          "host_batch_age_us": 10512
+        },
+        {
+          "bus": 0,
+          "id": 1435,
+          "data": "00050000000000b0",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 0,
+          "id": 1680,
+          "data": "03000000a0001800",
+          "host_batch_age_us": 90471
+        },
+        {
+          "bus": 0,
+          "id": 80,
+          "data": "00030003",
+          "host_batch_age_us": 150527
+        },
+        {
+          "bus": 2,
+          "id": 584,
+          "data": "00a402a6",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 2,
+          "id": 1288,
+          "data": "3cc0600000",
+          "host_batch_age_us": 20317
+        }
+      ]
+    },
+    {
+      "t_echo": 123.722151776,
+      "t_send": 123.71921912,
+      "n": 2,
+      "gap_ms": 9.756563,
+      "first": {
+        "hex": "19d402ef",
+        "torque": 25,
+        "active": true,
+        "flag13": false,
+        "counter": 11,
+        "reserved": 0,
+        "checksum_ok": true
+      },
+      "previous": {
+        "hex": "199402af",
+        "torque": 25,
+        "active": true,
+        "flag13": false,
+        "counter": 10,
+        "reserved": 0,
+        "checksum_ok": true
+      },
+      "speed": 56.50032348632813,
+      "driver": -4.0,
+      "brake": false,
+      "gas": false,
+      "prior_ack": {
+        "t": 123.712415526,
+        "hex": "199402af",
+        "torque": 25,
+        "active": true,
+        "flag13": false,
+        "counter": 10,
+        "reserved": 0,
+        "checksum_ok": true
+      },
+      "near_cancel": true,
+      "ordered_raw_state": {
+        "engine_brake_state": 2,
+        "abs_brake": false,
+        "driver_counts": -6,
+        "mdps_fault_bits": 0,
+        "gear_raw": 5,
+        "min_wheel_kph": 55.59375,
+        "max_wheel_kph": 56.75
+      },
+      "raw_batch_position": 16,
+      "classification": "brake_input_precedes_rejection",
+      "latest_raw_before_rejection": [
+        {
+          "bus": 0,
+          "id": 592,
+          "data": "fa230d2a",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 0,
+          "id": 688,
+          "data": "12000007ae",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 0,
+          "id": 1200,
+          "data": "18c711071607f306",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 0,
+          "id": 809,
+          "data": "84bc770c1224001e",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 0,
+          "id": 1072,
+          "data": "e2633800e2031800",
+          "host_batch_age_us": 9736
+        },
+        {
+          "bus": 0,
+          "id": 1435,
+          "data": "0005000000000038",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 0,
+          "id": 1680,
+          "data": "03000000a0001000",
+          "host_batch_age_us": 89616
+        },
+        {
+          "bus": 0,
+          "id": 80,
+          "data": "00030003",
+          "host_batch_age_us": 149732
+        },
+        {
+          "bus": 2,
+          "id": 584,
+          "data": "00640165",
+          "host_batch_age_us": 9736
+        },
+        {
+          "bus": 2,
+          "id": 1288,
+          "data": "3cc0600000",
+          "host_batch_age_us": 9736
+        }
+      ]
+    },
+    {
+      "t_echo": 155.82229692,
+      "t_send": 155.820687337,
+      "n": 2,
+      "gap_ms": 9.736563,
+      "first": {
+        "hex": "03540158",
+        "torque": 3,
+        "active": true,
+        "flag13": false,
+        "counter": 5,
+        "reserved": 0,
+        "checksum_ok": true
+      },
+      "previous": {
+        "hex": "03140118",
+        "torque": 3,
+        "active": true,
+        "flag13": false,
+        "counter": 4,
+        "reserved": 0,
+        "checksum_ok": true
+      },
+      "speed": 61.31672973632813,
+      "driver": 1.0,
+      "brake": false,
+      "gas": false,
+      "prior_ack": {
+        "t": 155.801933066,
+        "hex": "03d400d7",
+        "torque": 3,
+        "active": true,
+        "flag13": false,
+        "counter": 3,
+        "reserved": 0,
+        "checksum_ok": true
+      },
+      "near_cancel": true,
+      "ordered_raw_state": {
+        "engine_brake_state": 1,
+        "abs_brake": false,
+        "driver_counts": 0,
+        "mdps_fault_bits": 0,
+        "gear_raw": 5,
+        "min_wheel_kph": 61.21875,
+        "max_wheel_kph": 61.46875
+      },
+      "raw_batch_position": 19,
+      "classification": "no_observed_input_cancel_native_reason_unknown",
+      "latest_raw_before_rejection": [
+        {
+          "bus": 0,
+          "id": 592,
+          "data": "0024072b",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 0,
+          "id": 688,
+          "data": "11000007f8",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 0,
+          "id": 1200,
+          "data": "a787a907af07a707",
+          "host_batch_age_us": 10592
+        },
+        {
+          "bus": 0,
+          "id": 809,
+          "data": "40bc770c1126001e",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 0,
+          "id": 1072,
+          "data": "ece33800ec031c00",
+          "host_batch_age_us": 20363
+        },
+        {
+          "bus": 0,
+          "id": 1435,
+          "data": "00050000000000fc",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 0,
+          "id": 1680,
+          "data": "03000000a0001400",
+          "host_batch_age_us": 90524
+        },
+        {
+          "bus": 0,
+          "id": 80,
+          "data": "00030003",
+          "host_batch_age_us": 49596
+        },
+        {
+          "bus": 2,
+          "id": 584,
+          "data": "00a403a7",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 2,
+          "id": 1288,
+          "data": "3c40600000",
+          "host_batch_age_us": 0
+        }
+      ]
+    },
+    {
+      "t_echo": 162.442297543,
+      "t_send": 162.439067543,
+      "n": 2,
+      "gap_ms": 9.76849,
+      "first": {
+        "hex": "f8d302cd",
+        "torque": -8,
+        "active": true,
+        "flag13": false,
+        "counter": 11,
+        "reserved": 0,
+        "checksum_ok": true
+      },
+      "previous": {
+        "hex": "f693028b",
+        "torque": -10,
+        "active": true,
+        "flag13": false,
+        "counter": 10,
+        "reserved": 0,
+        "checksum_ok": true
+      },
+      "speed": 59.85247879028321,
+      "driver": 140.0,
+      "brake": false,
+      "gas": false,
+      "prior_ack": {
+        "t": 162.431568532,
+        "hex": "f693028b",
+        "torque": -10,
+        "active": true,
+        "flag13": false,
+        "counter": 10,
+        "reserved": 0,
+        "checksum_ok": true
+      },
+      "near_cancel": true,
+      "ordered_raw_state": {
+        "engine_brake_state": 1,
+        "abs_brake": false,
+        "driver_counts": 150,
+        "mdps_fault_bits": 0,
+        "gear_raw": 5,
+        "min_wheel_kph": 59.6875,
+        "max_wheel_kph": 60.28125
+      },
+      "raw_batch_position": 13,
+      "classification": "driver_150_precedes_rejection",
+      "latest_raw_before_rejection": [
+        {
+          "bus": 0,
+          "id": 592,
+          "data": "96240dc7",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 0,
+          "id": 688,
+          "data": "0b0000072e",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 0,
+          "id": 1200,
+          "data": "89c7820789077607",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 0,
+          "id": 809,
+          "data": "0fbe770c1123001e",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 0,
+          "id": 1072,
+          "data": "e8433800e8031e00",
+          "host_batch_age_us": 10729
+        },
+        {
+          "bus": 0,
+          "id": 1435,
+          "data": "0005000000000074",
+          "host_batch_age_us": 20492
+        },
+        {
+          "bus": 0,
+          "id": 1680,
+          "data": "03000000a0002000",
+          "host_batch_age_us": 10729
+        },
+        {
+          "bus": 0,
+          "id": 80,
+          "data": "00030003",
+          "host_batch_age_us": 80555
+        },
+        {
+          "bus": 2,
+          "id": 584,
+          "data": "00240125",
+          "host_batch_age_us": 0
+        },
+        {
+          "bus": 2,
+          "id": 1288,
+          "data": "3c40600000",
+          "host_batch_age_us": 20492
+        }
+      ]
+    }
+  ],
+  "inference": "The remaining 8 ms native interval gate is a strong candidate for unexplained active and inactive-zero rejections. Exact native intervals are not present. Two raw brake transitions and one driver-torque threshold already explain three cancellations independently of that hypothesis."
+}

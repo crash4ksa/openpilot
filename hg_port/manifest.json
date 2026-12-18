@@ -1,0 +1,326 @@
+{
+  "version": "0.3.15",
+  "build_id": "HG-LATERAL-BETA-0.3.15",
+  "base_repository": "sunnypilot/sunnypilot",
+  "base_commit": "1f7233cb983f3c13fdbba47a86f8fbc796ad9211",
+  "source_master_commit": "737a6c4236e843034680c951005b38d15815363f",
+  "panda_source_commit": "7eab6fd61bae085e0fd44cccb79dc6451163029e",
+  "opendbc_source_commit": "1a1fd1af7f1dbdcaaef733adf4a5901f37cf4858",
+  "hardware": "Original comma three / DOS / STM32F413 (F4); not H7",
+  "agnos_version": "12.8",
+  "bus_topology": {
+    "car": 0,
+    "camera": null,
+    "unused": [
+      1
+    ],
+    "mdps": 2,
+    "relay_pair": [
+      0,
+      2
+    ],
+    "speed_spoof": true,
+    "speed_sources": [
+      "EMS11 0x316 byte6",
+      "CLU1 0x4F0 bits8..16"
+    ],
+    "mdps_speed_floor_kph": 51,
+    "preserve_higher_real_speed": true,
+    "mdps_speed_floor_paused_during_driver_override": false,
+    "clu1_floor_raw": {
+      "kph": 102,
+      "mph": 64
+    }
+  },
+  "limits": {
+    "max_torque_counts": 384,
+    "safety_param": 12672,
+    "rate_up_counts_per_frame": 5,
+    "rate_down_counts_per_frame": 5,
+    "nominal_rate_hz": 100,
+    "min_active_speed_kph": -3.6,
+    "min_engage_speed_kph": -3.6,
+    "max_development_speed_kph": 160,
+    "driver_override_counts": 150,
+    "driver_allowance_counts": 50,
+    "driver_multiplier": 2,
+    "native_tx_period_budget_us": 8000,
+    "native_tx_jitter_credit_us": 5000,
+    "native_tx_hard_floor_us": 3000,
+    "comms_admission_interval_us": 8000,
+    "brake_behavior": "continue_lateral_only",
+    "driver_behavior": "pause_torque_keep_engaged",
+    "driver_resume_below_counts": 100,
+    "driver_release_stable_us": 300000,
+    "native_driver_response_deadline_us": 50000,
+    "physical_limits_validated": false,
+    "firmware_rate_down_counts_per_frame": 6,
+    "rate_down_rule": "host releases 5 counts/frame; 6 (or straight to the bound) only when the firmware driver limiter requires it",
+    "host_torque_cap_counts": 250,
+    "pid_torque_scale_counts": 250,
+    "max_torque_counts_note": "firmware limit kept at 384 for future testing; the host never requests more than 250",
+    "angle_request_cut": {
+      "host_angle_deg": 85,
+      "host_frames_before_cut": 75,
+      "firmware_min_valid_frames": 75,
+      "max_cut_frames": 2,
+      "min_cut_interval_us": 700000,
+      "torque_during_cut": "kept, all usual limits apply",
+      "basis": "Dec 18: MDPS faulted after exactly 95 frames past 90 deg (2 of 2)"
+    },
+    "gear_unknown_hold_s": 0.5,
+    "standby": {
+      "host_angle_deg": 85,
+      "firmware_min_angle_deg": 80,
+      "grace_after_pause_us": 500000,
+      "torque": 0,
+      "when": "driver pause (driver steering >= 150, until < 100 for 300 ms on the comma, 200 ms on the Panda) and the wheel past the angle",
+      "basis": "route 00000018 (Dec 18): 6 of 6 MDPS faults were 90-degree faults in hand-steered turns; the 2-frame cut delayed them by ~0.2 s but did not reset the MDPS timer"
+    },
+    "firmware_rate_up_counts_per_frame": 5,
+    "max_rt_delta_counts": 150
+  },
+  "host_tune": {
+    "default_gain_profile": "B",
+    "gain_profiles": {
+      "v0311": {
+        "kp": [
+          0.05,
+          0.04
+        ],
+        "ki": [
+          0.005,
+          0.004
+        ],
+        "kf": 2e-05
+      },
+      "A": {
+        "kp": [
+          0.1,
+          0.08
+        ],
+        "ki": [
+          0.01,
+          0.008
+        ],
+        "kf": 4e-05
+      },
+      "B": {
+        "kp": [
+          0.2,
+          0.16
+        ],
+        "ki": [
+          0.02,
+          0.016
+        ],
+        "kf": 8e-05
+      },
+      "C": {
+        "kp": [
+          0.3,
+          0.24
+        ],
+        "ki": [
+          0.03,
+          0.024
+        ],
+        "kf": 0.00012
+      }
+    },
+    "pid_speed_bp_kph": [
+      55,
+      90
+    ],
+    "select_with": "restore.py --profile {v0311,A,B,C}; takes effect at the next start",
+    "firmware_changed": true,
+    "pid_gain_scale": 1.536,
+    "gain_profiles_units": "384-count units (kp x 384 = counts per degree); loaded x 384/250 for the 250-count PID scale, so counts per degree are unchanged"
+  },
+  "files": [
+    {
+      "path": "opendbc_repo/opendbc/car/car.capnp",
+      "before_sha256": "a11c4f93e2cb579e4e4a132485919e1733730474f799da773e878b04f37c27bc",
+      "after_sha256": "44e1e39078f77499c9dfaae08d7bfbc0ab4c7982779c1952ba2d0fa33ba78f87",
+      "mode": 420
+    },
+    {
+      "path": "opendbc_repo/opendbc/car/car_helpers.py",
+      "before_sha256": "0431f9a1fc186ef1a8a66fd76e4f570ffa21a328ee3fc7dfe58c2747f77cf4dd",
+      "after_sha256": "7cdda2b98158b72d4fb4442900f43780a309996f5476ef902011cc7c56c527a8",
+      "mode": 420
+    },
+    {
+      "path": "opendbc_repo/opendbc/car/hyundai_hg/__init__.py",
+      "before_sha256": null,
+      "after_sha256": "13fc2aca8056e08ba5da57f62e10a95276dd08731420dc1b594df92fd79bd413",
+      "mode": 420
+    },
+    {
+      "path": "opendbc_repo/opendbc/car/hyundai_hg/beta_config.py",
+      "before_sha256": null,
+      "after_sha256": "e14063ff65cbd2af41e41591d5725699eb1c4ddac8a36b22001c876ae904acdc",
+      "mode": 420
+    },
+    {
+      "path": "opendbc_repo/opendbc/car/hyundai_hg/carcontroller.py",
+      "before_sha256": null,
+      "after_sha256": "9fc27e02fa3b3cff5a4565e86072a04e3007a6231fb2db5b2dde5b20d4e2fb53",
+      "mode": 420
+    },
+    {
+      "path": "opendbc_repo/opendbc/car/hyundai_hg/carstate.py",
+      "before_sha256": null,
+      "after_sha256": "e6ad009974a8734ddbb88db0d8884a88cf3b9feb4e594b35b6b02175aed5c904",
+      "mode": 420
+    },
+    {
+      "path": "opendbc_repo/opendbc/car/hyundai_hg/fingerprint.py",
+      "before_sha256": null,
+      "after_sha256": "bc9be85cfe438d2a80d20a1a71c13be0774b4b544b57fa56ad915d123f96014f",
+      "mode": 420
+    },
+    {
+      "path": "opendbc_repo/opendbc/car/hyundai_hg/hg_controller.py",
+      "before_sha256": null,
+      "after_sha256": "d07cf1ecca6df053bd8f84829b3b7d8c29f65e8533ee1fcdf7bebb5766d8d1df",
+      "mode": 420
+    },
+    {
+      "path": "opendbc_repo/opendbc/car/hyundai_hg/interface.py",
+      "before_sha256": null,
+      "after_sha256": "df245f1a7390ac8747c1cde667a3b282df75c8ee0a01dc6dca521f4c53127525",
+      "mode": 420
+    },
+    {
+      "path": "opendbc_repo/opendbc/car/hyundai_hg/manual_input.py",
+      "before_sha256": null,
+      "after_sha256": "7865f6d4ba7f0c8d722be9b052da082c11a3809114a8099d5a3671e0a9b2b112",
+      "mode": 420
+    },
+    {
+      "path": "opendbc_repo/opendbc/car/hyundai_hg/parser.py",
+      "before_sha256": null,
+      "after_sha256": "905e086bd25dec3fd5cfc897ce4163d6abb23f31b9a9d226d33bf9f65bdc2ac7",
+      "mode": 420
+    },
+    {
+      "path": "opendbc_repo/opendbc/car/hyundai_hg/selection.py",
+      "before_sha256": null,
+      "after_sha256": "41ec3aeacc69db95aaac70561a2f26ec302eeb6d72994318e1c69ab99a3b879f",
+      "mode": 420
+    },
+    {
+      "path": "opendbc_repo/opendbc/car/hyundai_hg/values.py",
+      "before_sha256": null,
+      "after_sha256": "e15d720a91329d1dcbeb6a13810fca79b2f4fadc87668e9fb58fdf96a18ad206",
+      "mode": 420
+    },
+    {
+      "path": "opendbc_repo/opendbc/car/torque_data/params.toml",
+      "before_sha256": "51d3e5d7fc99dee8bfa1e018e55ddc39640c30bbd0b81c4ad2d9eba0c560a564",
+      "after_sha256": "551aeb728d103245b2af60e9cff868fbb7d7c81cf93fa59f6d63b8943dbd717b",
+      "mode": 420
+    },
+    {
+      "path": "opendbc_repo/opendbc/car/values.py",
+      "before_sha256": "e4ce473471313567e8ab9944d5abd09b0ab1ad7dc40a70355b2db5fbae78b686",
+      "after_sha256": "79024f40d42c71d43b9aae03aac1711010cc75757e5767e309e775ab59d9925e",
+      "mode": 420
+    },
+    {
+      "path": "opendbc_repo/opendbc/dbc/hyundai_azera_hg_receive_only.dbc",
+      "before_sha256": null,
+      "after_sha256": "ccbef6213a330e6b1c0bb397827b12e243dc5d76b80b39d002632aed8714b543",
+      "mode": 420
+    },
+    {
+      "path": "opendbc_repo/opendbc/safety/modes/hyundai_hg.h",
+      "before_sha256": null,
+      "after_sha256": "cc0eaeef0c60dbf60adb9ea8775cbe2c34b570f12470c4ce80bcca74c6f5cfc3",
+      "mode": 420
+    },
+    {
+      "path": "opendbc_repo/opendbc/safety/safety.h",
+      "before_sha256": "25c22af4a6217b7521d0bd5d88554b9ba9c2424fb5bf0a90ea061aab993add3e",
+      "after_sha256": "dd4e66ac1506d4b4aba8ccf004a1f0f9e22005f3d953e822807ffee71eb71512",
+      "mode": 420
+    },
+    {
+      "path": "opendbc_repo/opendbc/safety/safety_declarations.h",
+      "before_sha256": "2694e5bcadc54b1a5f60f49d4529800c8cf212f658bed6015886660c5a7eb38c",
+      "after_sha256": "72682f5e83f1c401e0c0b5815b4fe88ac7f1e43e13c9973d8a4deca6e89c7558",
+      "mode": 420
+    },
+    {
+      "path": "panda/board/obj/panda.bin.signed",
+      "before_sha256": "97abc90070bf600e688d8524cefb59d6cbdb9e4847a05e43e7f052b2875bb5e9",
+      "after_sha256": "644a2818b59d11a3042c613b10248001c6290d03bc4a160ebe6192ef29abf4c7",
+      "mode": 420
+    },
+    {
+      "path": "selfdrive/car/car_specific.py",
+      "before_sha256": "da5579f6e24720062e473a9abea4b52f7b62cea87c8136430b5be1aab9f5e3ed",
+      "after_sha256": "c897e135f810d05f7feee906d62d8437b0a2637ad2186ee82e07f7e9f11664e7",
+      "mode": 420
+    },
+    {
+      "path": "selfdrive/car/card.py",
+      "before_sha256": "ada9433785d490b96596db85099a56e83807527a4a5739bee9ac48992a1e9aa2",
+      "after_sha256": "0a78aec7ec5a3e99e762f756ab1d173dc577dbd40722ca29fbec014f92bcb8cc",
+      "mode": 493
+    },
+    {
+      "path": "selfdrive/controls/controlsd.py",
+      "before_sha256": "95e8e1dfacdce45bde1cf388e708427c1a77067ccfd688d7df737ee6fdf5697f",
+      "after_sha256": "81e782c5d721a639d551307a38a8f14899fa8f3092a3475032b6d8f7db378433",
+      "mode": 493
+    },
+    {
+      "path": "selfdrive/controls/lib/latcontrol_hg.py",
+      "before_sha256": null,
+      "after_sha256": "073eb4f3ac954c459576d4ebf758560c238a66fb32f27743f199873771e9ce61",
+      "mode": 420
+    },
+    {
+      "path": "selfdrive/selfdrived/selfdrived.py",
+      "before_sha256": "5bf8e5c41d1c80c1601a969e561f2c560ac186fc2f76b7c6a3414b2418f060c4",
+      "after_sha256": "d7f1db35199a8eebfa68480951ef40f4d6975813a894f237dc8b0780666c9cef",
+      "mode": 493
+    },
+    {
+      "path": "sunnypilot/mads/helpers.py",
+      "before_sha256": "0e1edf21fce70e68168c649d6014bc9188a154e5927acaec73083fe12f405b58",
+      "after_sha256": "6bf92093b74bc8353e58afba579745696b4398384e915be006208873f6b3e605",
+      "mode": 420
+    },
+    {
+      "path": "sunnypilot/mads/mads.py",
+      "before_sha256": "f081b372ef0e8439f49b0cf7d9a16d926e1b714b20874678dd71f282175e69ef",
+      "after_sha256": "71dc3828753d8c5d6deb2c749ebc2a4eef8fc9f80d64160d68cd2a8f4f673acb",
+      "mode": 420
+    },
+    {
+      "path": "sunnypilot/selfdrive/car/interfaces.py",
+      "before_sha256": "3d25c26c64b58eaba9d9e1e772ec687f8311e91c7b2c0d477c5faee5c05bb0fa",
+      "after_sha256": "e41d74961ec9548935b80b03aef3d96a1dab4905d91c16b679e725811983c555",
+      "mode": 420
+    },
+    {
+      "path": "system/manager/process_config.py",
+      "before_sha256": "5332dd5f8fcf9019d6c695ddaacbe23f74dc5a2735d3b12cde218873d75c8a34",
+      "after_sha256": "df707c6718f7bbb6511c46dafa0fb4fa5a5eeeead94c03de64c863ba3b92bfb7",
+      "mode": 420
+    }
+  ],
+  "firmware": {
+    "sha256": "644a2818b59d11a3042c613b10248001c6290d03bc4a160ebe6192ef29abf4c7",
+    "bytes": 73072,
+    "debug_rsa_n": "0xbde3c967468e31e3845ded8f1b40030be1a2830b85d1c7de7c7c757c2baf856c268fd59e36536917d32ca06a4d0b8e80eeb6980e6e6187640f88cf71de503e951a3affb5e376e2f3e4f80f79711b23b7cae098643de8736368d82347e825d45f57c458a63338abf365e99757a44ee7893576bb89ae47547d6715d8a4b0e28719",
+    "debug_rsa_e": 65537,
+    "version": "HG-BETA384-v0.3.15-unknown-DEBUG"
+  },
+  "road_ready_claim": false,
+  "physical_vehicle_validation": false,
+  "about": "The 29 files this port changes on sunnypilot staging-tici 1f7233c, with their sha256 before (null: new file) and after. Kept in sync with hg_port/dev by hg_port/dev/sync_to_root.py. v0.3.15 plus the Speed Too High fix (selfdrive/car/car_specific.py)."
+}

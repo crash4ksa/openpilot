@@ -1,0 +1,13 @@
+{
+  "provenance": "User-pasted trace_idle.py output; full JSONL was not attached in this turn.",
+  "source_log": "HG_PANDA_TRACE_20261124T222143_864757Z.jsonl",
+  "seconds": 29.68,
+  "observed_sendcan_frames": 2976,
+  "accepted_echoes": 2973,
+  "rejected_echoes": 3,
+  "rows": [
+    {"interval_us": 6875, "data": "00040206", "previous_counter": 7, "timing_credit_us": 500},
+    {"interval_us": 7023, "data": "00040105", "previous_counter": 3, "timing_credit_us": 500},
+    {"interval_us": 6220, "data": "00840185", "previous_counter": 5, "timing_credit_us": 500}
+  ]
+}
