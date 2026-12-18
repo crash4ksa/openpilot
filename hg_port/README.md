@@ -29,9 +29,11 @@ Contents:
 
 ## 1. The car and the hardware
 
-**The car.** A 2012 Azera HG did not have lane keeping, and its original MDPS (the electric power steering) ignores lane-keeping requests. The car was changed as follows:
+**The car.** A 2012 Azera HG with these changes:
 
-- **MDPS:** replaced with the **facelift HG MDPS (2016–2017)**, which accepts lane-keeping torque requests on CAN ID `0x248`.
+- **MDPS** (the electric power steering): replaced with the **facelift HG MDPS (2016–2017)**. The port sends its lane-keeping torque requests on CAN ID `0x248`. This is the only MDPS it has been developed and tested with.
+
+  The original pre-facelift HG MDPS has **not been tested**. Nobody has checked whether it accepts `0x248`, or whether it would have the same limits (section 3).
 - **Lane camera:** a 2015 Kia/Hyundai **i40 LKAS camera** was fitted earlier. It sends `0x248`, `0x508` and `0x53E`. Since v0.3.11 the port does **not** use it: the comma's own road camera and driving model do the work, and the camera's messages are neither used nor forwarded.
 
 **The comma.** An original comma three whose internal Panda is the STM32F413 ("F4", DOS board). The port's Panda firmware is built for the F4 only.
@@ -105,7 +107,7 @@ Everything runs at 100 Hz (one `0x248` frame every 10 ms). Both the comma and th
 
 ## 3. What the MDPS accepts, as measured
 
-The facelift MDPS has rules nobody had documented. Each was found from logs where the MDPS faulted (`ToiFault` / `FailStat` in `0x250`, DTC C1805), then confirmed by a change that stopped the faults.
+The facelift MDPS has rules nobody had documented. They were measured on that MDPS only; another MDPS may differ. Each was found from logs where the MDPS faulted (`ToiFault` / `FailStat` in `0x250`, DTC C1805), then confirmed by a change that stopped the faults.
 
 | MDPS rule (observed) | Evidence | What the port does |
 |---|---|---|
@@ -333,6 +335,7 @@ Profile B is the default since v0.3.15. On the car it fixed weak centring at 80 
 
 **Help wanted:**
 - Logs from other HG cars with the facelift MDPS.
+- A test of the original pre-facelift HG MDPS: does it accept `0x248`, and with which limits?
 - A test of the 256-count rule at highway speed.
 - Measuring the vehicle parameters instead of the current starting values.
 - A rebase onto current sunnypilot.

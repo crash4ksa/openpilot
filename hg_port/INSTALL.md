@@ -5,7 +5,7 @@
 
 ## What you need
 
-- A Hyundai Azera HG with a **facelift HG MDPS (2016–2017)** that accepts `0x248`, wired to its **own CAN segment on Panda CAN2**, with the car network on CAN0 ([README §1](README.md#1-the-car-and-the-hardware)).
+- A Hyundai Azera HG with the **facelift HG MDPS (2016–2017)**, the only MDPS this port has been tested with. It must be wired to its **own CAN segment on Panda CAN2**, with the car network on CAN0 ([README §1](README.md#1-the-car-and-the-hardware)). The original pre-facelift MDPS is untested.
 
   Without that wiring nothing is sent. The Panda sees MDPS frames on the car bus, reports a relay malfunction, and never transmits.
 - An **original comma three** (internal DOS Panda, STM32F413). The comma 3X and other H7 Pandas are not supported: the port's firmware is F4 only.
