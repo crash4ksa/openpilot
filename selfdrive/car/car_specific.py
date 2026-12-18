@@ -56,7 +56,11 @@ class CarSpecificEvents:
         events.add(EventName.belowEngageSpeed)
       if CS.vEgo < self.CP.minSteerSpeed:
         events.add(EventName.belowSteerSpeed)
-      if CS.vEgo > 90. / 3.6:
+      # 0.3.15 fix: follow the configured development limit (160 km/h). This
+      # read 90 km/h, so above 90 sunnypilot warned "Speed Too High" and
+      # refused to engage although the controller and Panda allowed 160.
+      from opendbc.car.hyundai_hg.beta_config import MAX_DEVELOPMENT_SPEED_KPH
+      if CS.vEgo > MAX_DEVELOPMENT_SPEED_KPH / 3.6:
         events.add(EventName.speedTooHigh)
 
     elif self.CP.brand == 'ford':
