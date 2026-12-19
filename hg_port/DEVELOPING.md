@@ -11,7 +11,7 @@ The checkout root holds the **runtime**: sunnypilot `1f7233c` with the port's 29
 | `opendbc_repo/` | opendbc as in the base, with the HG car port, DBC and safety mode. Source of every `opendbc_repo/...` runtime file. |
 | `host/` | The changed sunnypilot files (`selfdrive/`, `sunnypilot/`, `system/`). Source of those runtime files. |
 | `panda/` | Panda source (sunnypilot panda `7eab6fd` + HG board changes). `panda/board/obj/panda.bin.signed` is the image that ships. |
-| `tests/` | 668 tests (pytest). |
+| `tests/` | 689 tests (pytest). |
 | `payload/`, `manifest.json` | The copies and hashes the tests compare with the sources (kept in sync by `sync_to_root.py`). |
 | `previous_payload/`, `upstream_host/`, `upstream_panda/`, `reference/`, `release_host/` | Earlier and upstream versions the tests compare against. |
 | `bench_stack.py` | The host stack on the bench: car inputs, PID, controller and a native build of the Panda safety mode, frame by frame. |
@@ -19,7 +19,7 @@ The checkout root holds the **runtime**: sunnypilot `1f7233c` with the port's 29
 | `check_buses.py`, `live_check.py`, `trace_idle.py`, `forward_audit.py`, `host_tx_audit.py` | Passive on-device checks: bus topology, forwarding and host TX echoes. They read streams only. |
 | `analyze_disengage.py`, `analyze_timing.py`, `record.py`, `run_controller.py` | Log and report analysis, recording and replay helpers. |
 | `install.py`, `installer_core.py`, `upgrade.py`, `migration_guard.py`, `deploy.py`, `activation.py` | Earlier installer generations; tested, kept for reference. |
-| `README*.md`, `VALIDATION*.md`, `validation/`, `validation-0315/` | Notes and evidence from earlier versions, and the v0.3.15 records (test logs, mutation checks, firmware record, the route `00000018` fault table). |
+| `README*.md`, `VALIDATION*.md`, `validation/`, `validation-0315/`, `validation-0316/` | Notes and evidence from earlier versions, and the v0.3.15 and v0.3.16 records (test logs, mutation checks, firmware records, the route `00000018` fault table). |
 | `build_firmware.sh`, `sync_to_root.py` | Build the firmware; copy the dev tree to the runtime. |
 
 ## Run the tests
@@ -31,7 +31,7 @@ cd hg_port/dev
 PYTHONPATH=opendbc_repo:. python3 -m pytest -q
 ```
 
-Expect `668 passed` in about 1.5 minutes. `dev/pytest.ini` keeps pytest inside `dev/`, because the repository root's `conftest.py` needs libraries that are only built on the device.
+Expect `689 passed` in about 2.5 minutes. `dev/pytest.ini` keeps pytest inside `dev/`, because the repository root's `conftest.py` needs libraries that are only built on the device.
 
 The tests fall into five groups:
 
@@ -69,7 +69,7 @@ When you change a value that exists on both sides (cap, rates, speed limit, stan
 
 ## Build the Panda firmware
 
-Use **xPack GNU Arm Embedded GCC 14.2.1-1.1** (from the xPack GitHub releases; check its SHA). With it the build is reproducible: the same source gives the same bytes. It rebuilt the shipped v0.3.11 image byte for byte and gives v0.3.15 sha256 `644a2818…4abf4c7`. Other GCC versions build working images with different bytes.
+Use **xPack GNU Arm Embedded GCC 14.2.1-1.1** (from the xPack GitHub releases; check its SHA). With it the build is reproducible: the same source gives the same bytes. It rebuilt the shipped v0.3.11 image byte for byte and gives v0.3.16 sha256 `e191c7a1…c764ac7`. Other GCC versions build working images with different bytes.
 
 ```bash
 pip install scons pycryptodome

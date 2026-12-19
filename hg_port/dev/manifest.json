@@ -43,12 +43,12 @@
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/beta_config.py",
       "before_sha256": null,
-      "after_sha256": "e14063ff65cbd2af41e41591d5725699eb1c4ddac8a36b22001c876ae904acdc"
+      "after_sha256": "00095a387e37b241c1daef2a68083ae3b0618b785d335f08698ef05e58f9be5f"
     },
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/carcontroller.py",
       "before_sha256": "0eede3ac5502154ce36ad67d6d471a6879a87ea89965f1d8da5652166eb017d1",
-      "after_sha256": "9fc27e02fa3b3cff5a4565e86072a04e3007a6231fb2db5b2dde5b20d4e2fb53"
+      "after_sha256": "b2196cd33fa0d890e5f890750cb1ef51e2dc7a733978fee063a6ceb4776142e7"
     },
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/carstate.py",
@@ -63,7 +63,7 @@
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/hg_controller.py",
       "before_sha256": "c96ded47db820df110cc7fa49ed6345e46812a020aff34e3f4d1b4ca16d742bd",
-      "after_sha256": "d07cf1ecca6df053bd8f84829b3b7d8c29f65e8533ee1fcdf7bebb5766d8d1df"
+      "after_sha256": "b1e1aec837d502b2f832cc773c03091feccfc59edd15d5dffa1625e0e5f0e2c1"
     },
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/interface.py",
@@ -73,7 +73,7 @@
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/selection.py",
       "before_sha256": null,
-      "after_sha256": "41ec3aeacc69db95aaac70561a2f26ec302eeb6d72994318e1c69ab99a3b879f"
+      "after_sha256": "c7790f7fe71957ae88bd35d0fdf7d9ed8d897eda654c901c46e2ab9e87c1a4fd"
     },
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/values.py",
@@ -88,17 +88,17 @@
     {
       "path": "opendbc_repo/opendbc/safety/modes/hyundai_hg.h",
       "before_sha256": "4516cd5bf3f7423755f8ee343d2f6fe7c951330cfed781d090f43b7a6b7bc268",
-      "after_sha256": "cc0eaeef0c60dbf60adb9ea8775cbe2c34b570f12470c4ce80bcca74c6f5cfc3"
+      "after_sha256": "e515472a96411b9fd6bb969c7020a970587d5e24da3dfefebd3c95d2f0365c19"
     },
     {
       "path": "opendbc_repo/opendbc/safety/safety.h",
       "before_sha256": "b6b8f5662d518362233097c55958800f7282ca6e5c611fb5d390d87195125345",
-      "after_sha256": "dd4e66ac1506d4b4aba8ccf004a1f0f9e22005f3d953e822807ffee71eb71512"
+      "after_sha256": "c00956e4fa15a97db407bc2eb9ae8c525f5bb3530bbf675a94af51b2a581a6bc"
     },
     {
       "path": "panda/board/obj/panda.bin.signed",
       "before_sha256": "f73f4a4ed0d9b26a5d9f5b88b49fe45febc14a980f84279a976f1e68af3dd9e4",
-      "after_sha256": "644a2818b59d11a3042c613b10248001c6290d03bc4a160ebe6192ef29abf4c7"
+      "after_sha256": "e191c7a13ae1e11ee82a8ef5167155e39fa774cdda1e367b5cc485b59c764ac7"
     },
     {
       "path": "selfdrive/car/car_specific.py",
@@ -167,11 +167,11 @@
     "selfdrive/controls/lib/latcontrol.py": "89aed3bd9e8bf3a3180ddc5156f4fb7c2fb94ddb419d73d1b36c8556ca208181"
   },
   "firmware": {
-    "sha256": "644a2818b59d11a3042c613b10248001c6290d03bc4a160ebe6192ef29abf4c7",
-    "bytes": 73072,
+    "sha256": "e191c7a13ae1e11ee82a8ef5167155e39fa774cdda1e367b5cc485b59c764ac7",
+    "bytes": 73124,
     "debug_rsa_n": "0xbde3c967468e31e3845ded8f1b40030be1a2830b85d1c7de7c7c757c2baf856c268fd59e36536917d32ca06a4d0b8e80eeb6980e6e6187640f88cf71de503e951a3affb5e376e2f3e4f80f79711b23b7cae098643de8736368d82347e825d45f57c458a63338abf365e99757a44ee7893576bb89ae47547d6715d8a4b0e28719",
     "debug_rsa_e": 65537,
-    "version": "HG-BETA384-v0.3.15-unknown-DEBUG"
+    "version": "HG-BETA384-v0.3.16-unknown-DEBUG"
   },
   "limits": {
     "max_torque_counts": 384,

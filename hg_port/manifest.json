@@ -1,6 +1,6 @@
 {
-  "version": "0.3.15",
-  "build_id": "HG-LATERAL-BETA-0.3.15",
+  "version": "0.3.16",
+  "build_id": "HG-LATERAL-BETA-0.3.16",
   "base_repository": "sunnypilot/sunnypilot",
   "base_commit": "1f7233cb983f3c13fdbba47a86f8fbc796ad9211",
   "source_master_commit": "737a6c4236e843034680c951005b38d15815363f",
@@ -159,13 +159,13 @@
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/beta_config.py",
       "before_sha256": null,
-      "after_sha256": "e14063ff65cbd2af41e41591d5725699eb1c4ddac8a36b22001c876ae904acdc",
+      "after_sha256": "00095a387e37b241c1daef2a68083ae3b0618b785d335f08698ef05e58f9be5f",
       "mode": 420
     },
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/carcontroller.py",
       "before_sha256": null,
-      "after_sha256": "9fc27e02fa3b3cff5a4565e86072a04e3007a6231fb2db5b2dde5b20d4e2fb53",
+      "after_sha256": "b2196cd33fa0d890e5f890750cb1ef51e2dc7a733978fee063a6ceb4776142e7",
       "mode": 420
     },
     {
@@ -183,7 +183,7 @@
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/hg_controller.py",
       "before_sha256": null,
-      "after_sha256": "d07cf1ecca6df053bd8f84829b3b7d8c29f65e8533ee1fcdf7bebb5766d8d1df",
+      "after_sha256": "b1e1aec837d502b2f832cc773c03091feccfc59edd15d5dffa1625e0e5f0e2c1",
       "mode": 420
     },
     {
@@ -207,7 +207,7 @@
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/selection.py",
       "before_sha256": null,
-      "after_sha256": "41ec3aeacc69db95aaac70561a2f26ec302eeb6d72994318e1c69ab99a3b879f",
+      "after_sha256": "c7790f7fe71957ae88bd35d0fdf7d9ed8d897eda654c901c46e2ab9e87c1a4fd",
       "mode": 420
     },
     {
@@ -237,13 +237,13 @@
     {
       "path": "opendbc_repo/opendbc/safety/modes/hyundai_hg.h",
       "before_sha256": null,
-      "after_sha256": "cc0eaeef0c60dbf60adb9ea8775cbe2c34b570f12470c4ce80bcca74c6f5cfc3",
+      "after_sha256": "e515472a96411b9fd6bb969c7020a970587d5e24da3dfefebd3c95d2f0365c19",
       "mode": 420
     },
     {
       "path": "opendbc_repo/opendbc/safety/safety.h",
       "before_sha256": "25c22af4a6217b7521d0bd5d88554b9ba9c2424fb5bf0a90ea061aab993add3e",
-      "after_sha256": "dd4e66ac1506d4b4aba8ccf004a1f0f9e22005f3d953e822807ffee71eb71512",
+      "after_sha256": "c00956e4fa15a97db407bc2eb9ae8c525f5bb3530bbf675a94af51b2a581a6bc",
       "mode": 420
     },
     {
@@ -255,7 +255,7 @@
     {
       "path": "panda/board/obj/panda.bin.signed",
       "before_sha256": "97abc90070bf600e688d8524cefb59d6cbdb9e4847a05e43e7f052b2875bb5e9",
-      "after_sha256": "644a2818b59d11a3042c613b10248001c6290d03bc4a160ebe6192ef29abf4c7",
+      "after_sha256": "e191c7a13ae1e11ee82a8ef5167155e39fa774cdda1e367b5cc485b59c764ac7",
       "mode": 420
     },
     {
@@ -314,13 +314,13 @@
     }
   ],
   "firmware": {
-    "sha256": "644a2818b59d11a3042c613b10248001c6290d03bc4a160ebe6192ef29abf4c7",
-    "bytes": 73072,
+    "sha256": "e191c7a13ae1e11ee82a8ef5167155e39fa774cdda1e367b5cc485b59c764ac7",
+    "bytes": 73124,
     "debug_rsa_n": "0xbde3c967468e31e3845ded8f1b40030be1a2830b85d1c7de7c7c757c2baf856c268fd59e36536917d32ca06a4d0b8e80eeb6980e6e6187640f88cf71de503e951a3affb5e376e2f3e4f80f79711b23b7cae098643de8736368d82347e825d45f57c458a63338abf365e99757a44ee7893576bb89ae47547d6715d8a4b0e28719",
     "debug_rsa_e": 65537,
-    "version": "HG-BETA384-v0.3.15-unknown-DEBUG"
+    "version": "HG-BETA384-v0.3.16-unknown-DEBUG"
   },
   "road_ready_claim": false,
   "physical_vehicle_validation": false,
-  "about": "The 29 files this port changes on sunnypilot staging-tici 1f7233c, with their sha256 before (null: new file) and after. Kept in sync with hg_port/dev by hg_port/dev/sync_to_root.py. v0.3.15 plus the Speed Too High fix (selfdrive/car/car_specific.py)."
+  "about": "The 29 files this port changes on sunnypilot staging-tici 1f7233c, with their sha256 before (null: new file) and after. Kept in sync with hg_port/dev by hg_port/dev/sync_to_root.py."
 }

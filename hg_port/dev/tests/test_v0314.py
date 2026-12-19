@@ -350,7 +350,8 @@ def test_mph_cluster_floor_is_32_mph(hardware_forward):
 
 @pytest.mark.parametrize("sign", [1, -1])
 def test_floor_stays_on_during_the_driver_pause(hardware_forward, sign):
-  # 0.3.15: the floor applies all the time (pausing it disengaged on the car).
+  # 0.3.15: the floor applies all the time. 0.3.16: a pause alone still keeps it; only a
+  # low-speed standby pauses it (tests/test_v0316.py).
   s = hardware_forward
   i = feed(s, 0, 30, speed_kph=30)
   assert ems_to_mdps(s, 30) == 51 and clu_to_mdps(s, 30) == 102

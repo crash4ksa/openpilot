@@ -2,7 +2,24 @@
 
 Full notes for v0.3.12 to v0.3.15 are in [release-notes/](release-notes/). Earlier versions are described in the `README*.md` and `VALIDATION*.md` files in [dev/](dev/).
 
-## v0.3.15 + Speed Too High fix (this branch)
+## v0.3.16 (Dec 19, 2026): new firmware
+
+- **Real speed to the MDPS while you steer below 40 km/h**, so the steering is light when you take over at low speed.
+
+  v0.3.14 tried this for the whole driver pause with the request bit still on, and gave 51 back in the same frame as the next request; steering disengaged on the car.
+
+  Now, below 40 km/h during your pause, the comma first turns the request bit off (low-speed standby). Only after the Panda has accepted that does the MDPS get the real speed. 51 km/h returns when the Panda's pause ends, at 40 km/h, or on any disarm. The request bit stays off 300 ms more.
+
+  The Panda allows standby at any angle below 48 km/h. It lifts the floor only during an armed standby, in the pause, below 40.
+- The **"Speed Too High"** fix below is included. `BUILD_ID` is now `HG-LATERAL-BETA-0.3.16`, so testers enable again after updating.
+- **Profile C** was tested on the car and felt a bit twitchy; B stays the default.
+- **Tests:** 21 new tests (689 in total) check two rules on every frame through the comma code, firmware and gateway:
+  - real speed only with the request bit off;
+  - the request back only 300 ms after 51 returned.
+
+  Mutation checks are in `dev/validation-0316/`.
+
+## v0.3.15 + Speed Too High fix
 
 - `selfdrive/car/car_specific.py` raised sunnypilot's **Speed Too High** event above **90 km/h** for the HG car, although v0.3.15 had raised the limit to 160 km/h everywhere else. Above 90 km/h that showed a repeating "Speed Too High" warning while steering continued, and "Slow down to engage" blocked engaging. The event now uses `MAX_DEVELOPMENT_SPEED_KPH`.
 - New test: `test_speed_too_high_follows_configured_limit_not_90`.

@@ -1,0 +1,36 @@
+v0.3.16 mutation checks: each new rule weakened in a copy of hg_port/dev, then
+tests/test_v0316.py, test_v0315.py and test_v0314.py run (-x).
+
+== All tests
+KILLED    floor pause without standby (fw)  <- tests/test_v0316.py::test_config_and_firmware_agree
+KILLED    floor pause at any speed (fw)  <- tests/test_v0316.py::test_config_and_firmware_agree
+KILLED    floor pause after disarm (fw)  <- tests/test_v0316.py::test_config_and_firmware_agree
+KILLED    floor pause without the driver pause (fw)  <- tests/test_v0316.py::test_config_and_firmware_agree
+KILLED    no low-speed standby allowance (fw)  <- tests/test_v0316.py::test_low_speed_override_shows_real_speed_and_resumes_after_the_settle[1]
+KILLED    low-speed allowance 40 instead of 48 (fw)  <- tests/test_v0316.py::test_config_and_firmware_agree
+KILLED    no settle (host)  <- tests/test_v0316.py::test_low_speed_override_shows_real_speed_and_resumes_after_the_settle[1]
+KILLED    settle 150 ms (host)  <- tests/test_v0316.py::test_low_speed_override_shows_real_speed_and_resumes_after_the_settle[1]
+KILLED    no low-speed standby (host)  <- tests/test_v0316.py::test_config_and_firmware_agree
+KILLED    Panda pause mirror 100 ms (host)  <- tests/test_v0316.py::test_config_and_firmware_agree
+KILLED    floor mirror ignores speed (host)  <- tests/test_v0316.py::test_reaching_40_kmh_while_steering_restores_51_before_the_request
+KILLED    no hold after the floor returns (host)  <- tests/test_v0316.py::test_low_speed_override_shows_real_speed_and_resumes_after_the_settle[1]
+SURVIVED  request may return while the floor is paused (host)
+
+== Behaviour tests only (the config/text test deselected)
+KILLED    floor pause without standby (fw)  <- tests/test_v0316.py::test_firmware_floor_pause_needs_standby_the_pause_and_under_40
+KILLED    floor pause at any speed (fw)  <- tests/test_v0316.py::test_reaching_40_kmh_while_steering_restores_51_before_the_request
+KILLED    floor pause after disarm (fw)  <- tests/test_v0316.py::test_firmware_torque_in_low_speed_standby_is_rejected
+KILLED    floor pause without the driver pause (fw)  <- tests/test_v0316.py::test_low_speed_override_shows_real_speed_and_resumes_after_the_settle[1]
+KILLED    no low-speed standby allowance (fw)  <- tests/test_v0316.py::test_low_speed_override_shows_real_speed_and_resumes_after_the_settle[1]
+KILLED    low-speed allowance 40 instead of 48 (fw)  <- tests/test_v0316.py::test_reaching_40_kmh_while_steering_restores_51_before_the_request
+KILLED    no settle (host)  <- tests/test_v0316.py::test_low_speed_override_shows_real_speed_and_resumes_after_the_settle[1]
+KILLED    settle 150 ms (host)  <- tests/test_v0316.py::test_low_speed_override_shows_real_speed_and_resumes_after_the_settle[1]
+KILLED    no low-speed standby (host)  <- tests/test_v0316.py::test_low_speed_override_shows_real_speed_and_resumes_after_the_settle[1]
+KILLED    Panda pause mirror 100 ms (host)  <- tests/test_v0316.py::test_low_speed_override_shows_real_speed_and_resumes_after_the_settle[1]
+KILLED    floor mirror ignores speed (host)  <- tests/test_v0316.py::test_reaching_40_kmh_while_steering_restores_51_before_the_request
+KILLED    no hold after the floor returns (host)  <- tests/test_v0316.py::test_low_speed_override_shows_real_speed_and_resumes_after_the_settle[1]
+SURVIVED  request may return while the floor is paused (host)
+
+The survivor is a defensive guard in hg_controller.step (keep standby while the
+mirrored Panda floor pause holds). It is unreachable: the comma's driver pause starts
+with the Panda's and ends 100 ms later, so low-speed standby already covers it.

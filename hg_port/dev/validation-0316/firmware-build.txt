@@ -1,0 +1,5 @@
+-rw-r--r-- 1 root root 73124 Dec 19 12:59 board/obj/panda.bin.signed
+e191c7a13ae1e11ee82a8ef5167155e39fa774cdda1e367b5cc485b59c764ac7  board/obj/panda.bin.signed
+HG-BETA384-v0.3.16-unknown-DEBUG
+Built in /tmp/hg-fw0316/panda/board/obj/panda.bin.signed
+e191c7a13ae1e11ee82a8ef5167155e39fa774cdda1e367b5cc485b59c764ac7  ../panda/board/obj/panda.bin.signed

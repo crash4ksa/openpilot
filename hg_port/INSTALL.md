@@ -53,12 +53,12 @@ If a check fails it tells you which one; fix it and run it again.
 python3 /data/openpilot/hg_port/tools/hg_settings.py
 ```
 
-This is read-only. It compares every setting, the 29 installed files and the Panda firmware with the expected v0.3.15 values. With the ignition on, it also shows what openpilot actually loaded. The last line should read `RESULT: everything matches the expected v0.3.15 settings.`
+This is read-only. It compares every setting, the 29 installed files and the Panda firmware with the expected v0.3.16 values. With the ignition on, it also shows what openpilot actually loaded. The last line should read `RESULT: everything matches the expected v0.3.16 settings.`
 
 ## Driving
 
 1. Shift to D, check that the door is closed and the seatbelt latched, then press the car's **LKAS button**. The cluster shows the HG status (`0x3A0`), and sunnypilot engages. Cruise control is not needed.
-2. Turning the wheel yourself pauses steering. It resumes about 0.3 s after you let go.
+2. Turning the wheel yourself pauses steering. It resumes about 0.3 s after you let go, or about 0.5 s below 40 km/h. Below 40 km/h the steering is also light while you steer.
 3. Braking does **not** disengage; this port only steers.
 4. Press LKAS again to disengage.
 5. Steering works from standstill to 160 km/h. More than 90 km/h has not yet been driven.

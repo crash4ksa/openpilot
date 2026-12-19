@@ -68,14 +68,6 @@ static bool hg_last_request;
 static bool hg_shutdown_zero_sent;
 static uint32_t hg_armed_since;
 
-// 0.3.15: the MDPS speed floor (EMS11 byte 6 and CLU1 speed raised to 51 km/h
-// on the private MDPS copy) applies all the time again. v0.3.14 suspended it
-// during the driver pause; on the car that disengaged steering (Dec 18), and
-// the on-car test with the floor always on (hg_nopause.py) worked.
-static bool hg_speed_floor_active(void) {
-  return true;
-}
-
 // 0.3.14: request-bit cut for the MDPS 90-degree rule. The MDPS faults when the
 // 0x248 request bit stays set with the wheel past 90 degrees for 0.95 s. As
 // opendbc does for Hyundai LKAS11, the host may clear the request bit for up to
@@ -101,12 +93,33 @@ static uint32_t hg_req_cut_last;
 // request to time. Standby also needs the wheel at 80 degrees or more (SAS11
 // 0x2B0, checked fresh by hg_ready; the host uses 85), so a cancel in normal
 // driving still disarms at once. Otherwise request off keeps its meaning: cancel.
+// 0.3.16: standby is also allowed below 48 km/h at any angle (wheel speeds
+// 0x4B0, checked fresh by hg_ready; the host uses 40), for the low-speed
+// override below.
 #define HG_STANDBY_GRACE_US 500000U
 #define HG_STANDBY_MIN_ANGLE_RAW 800  // 0.1 degree units
+#define HG_STANDBY_MAX_LOW_SPEED_RAW 1536U  // 48 km/h in 1/32 km/h
 static int hg_angle_raw;
 static bool hg_standby;
 static bool hg_pause_end_seen;
 static uint32_t hg_pause_end;
+
+// 0.3.16: the MDPS speed floor (EMS11 byte 6 and CLU1 speed raised to 51 km/h
+// on the private MDPS copy) pauses only in a low-speed standby, so the driver
+// gets the MDPS's real low-speed assist while steering. v0.3.14 paused it for
+// the whole driver pause with the request bit still set: the MDPS was shown a
+// speed below its LKAS range while asked to steer, then got 51 km/h back in the
+// same frame as the request, and steering disengaged on the car (Dec 18). Now
+// the MDPS sees the real speed only while this firmware holds an accepted
+// standby frame (request bit off, zero torque), the driver pause holds and the
+// car is below 40 km/h. When the pause ends (200 ms under 100) or the car
+// reaches 40 km/h, 51 km/h returns at once; the host keeps the request bit off
+// for 300 ms more, inside the 500 ms grace. Disarming (any rejection, LKAS
+// press, input fault) brings 51 back at once. Otherwise the floor applies.
+#define HG_FLOOR_PAUSE_MAX_SPEED_RAW 1280U  // 40 km/h in 1/32 km/h
+static bool hg_speed_floor_active(void) {
+  return !(controls_allowed && hg_standby && hg_driver_paused && (hg_max_wheel_speed < HG_FLOOR_PAUSE_MAX_SPEED_RAW));
+}
 
 // Keep the prior sustained-rate ceiling (one accepted frame per 8000 us),
 // allowing at most 5000 us of saved timing credit as explicitly requested.
@@ -224,7 +237,8 @@ static bool hg_ready(void) {
 }
 
 static bool hg_standby_allowed(uint32_t now, bool enabled, bool in_request) {
-  return enabled && in_request && (ABS(hg_angle_raw) >= HG_STANDBY_MIN_ANGLE_RAW) &&
+  return enabled && in_request &&
+         ((ABS(hg_angle_raw) >= HG_STANDBY_MIN_ANGLE_RAW) || (hg_max_wheel_speed < HG_STANDBY_MAX_LOW_SPEED_RAW)) &&
          (hg_driver_paused || (hg_pause_end_seen && (get_ts_elapsed(now, hg_pause_end) < HG_STANDBY_GRACE_US)));
 }
 

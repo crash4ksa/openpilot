@@ -53,13 +53,14 @@ def test_config_and_firmware_agree():
   assert (cfg.STEER_DELTA_UP, cfg.STEER_DELTA_DOWN, cfg.STEER_DELTA_DOWN_FIRMWARE, hg_controller.RT_DELTA) == (5, 5, 6, 150)
   assert re.search(r"\.max_rate_up = 5, \.max_rate_down = 6,\s*\.max_rt_delta = 150,", text)
   assert cfg.MAX_DEVELOPMENT_SPEED_KPH == 160. and "(hg_max_wheel_speed <= 5120U)" in text and 160 * 32 == 5120
-  assert not cfg.MDPS_SPEED_FLOOR_PAUSED_DURING_OVERRIDE
-  assert re.search(r"static bool hg_speed_floor_active\(void\) \{\s*return true;\s*\}", text)
+  # 0.3.16: the floor pauses only in a low-speed standby (tests/test_v0316.py).
+  assert cfg.MDPS_SPEED_FLOOR_PAUSED_DURING_OVERRIDE
+  assert re.search(r"static bool hg_speed_floor_active\(void\) \{\s*return !\(controls_allowed && hg_standby && hg_driver_paused &&", text)
   assert safety.count("hg_speed_floor_active() &&") == 2
   assert cfg.STANDBY_ANGLE_DEG == 85. and "#define HG_STANDBY_MIN_ANGLE_RAW 800" in text  # firmware 80 deg
   assert "#define HG_STANDBY_GRACE_US 500000U" in text
   assert hg_controller.DRIVER_RELEASE_US - 200_000 < 500_000  # host ends its pause inside the grace
-  assert cfg.DEFAULT_GAIN_PROFILE == "B" and selection.BUILD_ID == "HG-LATERAL-BETA-0.3.15"
+  assert cfg.DEFAULT_GAIN_PROFILE == "B" and selection.BUILD_ID.startswith("HG-LATERAL-BETA-0.3.1")  # 0.3.15+
   assert (cfg.HOST_TORQUE_CAP, cfg.PID_TORQUE_SCALE, cfg.STEER_MAX, cfg.MDPS_EMS_SPEED_FLOOR_KPH) == (250, 250, 384, 51)
 
 

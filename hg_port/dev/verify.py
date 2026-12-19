@@ -25,6 +25,9 @@ def main():
   root = args.root.resolve()
   manifest = json.loads((Path(__file__).resolve().parent / "manifest.json").read_text())
   verify_firmware(root / "panda/board/obj/panda.bin.signed", manifest["firmware"])
+  # 0.3.16: "Speed Too High" follows the configured limit, not 90 km/h.
+  car_specific = (root / "selfdrive/car/car_specific.py").read_text()
+  assert "MAX_DEVELOPMENT_SPEED_KPH / 3.6" in car_specific and "90. / 3.6" not in car_specific
   sys.path[:0] = [str(root / "opendbc_repo"), str(root), str(root.parent)]
   from opendbc.car import structs
   from opendbc.car.car_helpers import interfaces
@@ -72,7 +75,11 @@ def main():
       assert bits.count(False) == 2 and bits[75:77] == [False, False]
       # 0.3.15: standby past 85 deg while the driver steers, 160 km/h, profile B by default.
       assert (cfg.STANDBY_ANGLE_DEG, cfg.MAX_DEVELOPMENT_SPEED_KPH, cfg.DEFAULT_GAIN_PROFILE) == (85., 160., "B")
-      assert hgc.MAX_SPEED_KPH == 160. and not cfg.MDPS_SPEED_FLOOR_PAUSED_DURING_OVERRIDE
+      assert hgc.MAX_SPEED_KPH == 160.
+      # 0.3.16: floor paused only in a low-speed standby below 40 km/h; request back 300 ms after 51 returns.
+      assert cfg.MDPS_SPEED_FLOOR_PAUSED_DURING_OVERRIDE and cfg.FLOOR_PAUSE_MAX_KPH == 40
+      assert (cfg.STANDBY_LOW_SPEED_KPH, cfg.STANDBY_FLOOR_SETTLE_S) == (40., 0.3)
+      assert (hgc.FLOOR_PAUSE_RAW, hgc.STANDBY_LOW_SPEED_RAW, hgc.FLOOR_SETTLE_US) == (1280, 1280, 300_000)
   for value in (-384, 0, 384):
     frame = pack_request(bytes.fromhex("00040004"), value, True, 15)
     assert checksum_ok(0x248, frame)

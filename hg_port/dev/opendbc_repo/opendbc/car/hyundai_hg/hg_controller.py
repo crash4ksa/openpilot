@@ -16,6 +16,16 @@ MAX_ANGLE_DEG = cfg.MAX_ANGLE_DEG
 MAX_ANGLE_FRAMES = cfg.MAX_ANGLE_FRAMES
 MAX_ANGLE_CUT_FRAMES = cfg.MAX_ANGLE_CUT_FRAMES
 STANDBY_ANGLE_DEG = cfg.STANDBY_ANGLE_DEG
+# 0.3.16: low-speed standby and the floor pause. Wheel speeds are compared raw
+# (1/32 km/h, max of the four 0x4B0 wheels), exactly as the Panda does.
+STANDBY_LOW_SPEED_RAW = int(cfg.STANDBY_LOW_SPEED_KPH * 32)  # comma enters standby below this
+FLOOR_PAUSE_RAW = int(cfg.FLOOR_PAUSE_MAX_KPH * 32)  # Panda HG_FLOOR_PAUSE_MAX_SPEED_RAW (1280)
+FLOOR_SETTLE_US = int(cfg.STANDBY_FLOOR_SETTLE_S * 1e6)
+# Mirrors of the Panda's own rules, with margins on the comma's side.
+PANDA_RELEASE_US = 200_000  # Panda driver pause ends 200 ms under DRIVER_RESUME
+PANDA_GRACE_US = 450_000  # Panda allows standby 500 ms after its pause ends
+PANDA_STANDBY_ANGLE_DEG = 82.  # Panda: 80 degrees
+PANDA_STANDBY_LOW_SPEED_RAW = 46 * 32  # Panda: below 48 km/h (1536)
 RATE_UP = cfg.STEER_DELTA_UP
 RATE_DOWN = cfg.STEER_DELTA_DOWN
 RATE_DOWN_FIRMWARE = cfg.STEER_DELTA_DOWN_FIRMWARE
@@ -178,6 +188,14 @@ class Controller:
     self.angle_cuts = 0
     self.last_standby = False  # 0.3.15: request bit cleared while the driver steers past 85 deg
     self.standbys = 0
+    # 0.3.16: mirror of the Panda's driver pause and MDPS speed floor.
+    self.panda_paused = False
+    self.panda_release_since = None
+    self.panda_pause_end = None
+    self.floor_paused = False
+    self.floor_restored_at = None
+    self.floor_pauses = 0
+    self.floor_settles = 0
 
   def panda_tx_rejected(self, data, now_us):
     # Source 194 is Panda's rejected-TX echo for physical MDPS bus 2. Cancel immediately;
@@ -229,6 +247,20 @@ class Controller:
           if now_us - self.driver_release_since >= DRIVER_RELEASE_US:
             self.driver_paused = False
             self.driver_resume_at = now_us
+      # 0.3.16: the Panda's pause (ends after 200 ms) decides when 51 km/h returns.
+      if abs(driver) >= DRIVER_CANCEL:
+        self.panda_paused = True
+        self.panda_release_since = None
+        self.panda_pause_end = None
+      elif self.panda_paused:
+        if abs(driver) >= DRIVER_RESUME:
+          self.panda_release_since = None
+        else:
+          if self.panda_release_since is None:
+            self.panda_release_since = now_us
+          if now_us - self.panda_release_since >= PANDA_RELEASE_US:
+            self.panda_paused = False
+            self.panda_pause_end = now_us
     if key in ((0, 0x329), (0, 0x430)) and (0, 0x329) in self.samples and (0, 0x430) in self.samples:
       engine = (self.samples[0, 0x329][1][4] & 3) == 2
       brake_abs = bool(self.samples[0, 0x430][1][5] & 64)
@@ -258,6 +290,13 @@ class Controller:
     ems = self.samples[0,0x316][1]
     return (ems[0]&3 == 1 and ems[6] != 255 and int.from_bytes(ems[2:4],"little") > 0 and
             self.samples[0,0x2B0][1][3] == 7)
+
+  def max_wheel_raw(self):
+    item = self.samples.get((0, 0x4B0))
+    if not item:
+      return 0x3FFF
+    wheels = item[1]
+    return max(int.from_bytes(wheels[i:i + 2], "little") & 0x3FFF for i in (0, 2, 4, 6))
 
   def ready(self, now_us):
     for key, (_, deadline) in RECEIVE.items():
@@ -332,8 +371,28 @@ class Controller:
         return []
       self.sequence = 0
       self.tx_started = True
+    # 0.3.16: floor settle. After 51 km/h returned to the MDPS (a low-speed
+    # standby ended: Panda pause over, or 40 km/h reached), keep standby with
+    # zero torque for FLOOR_SETTLE_US before the request bit returns, as long
+    # as the Panda still allows standby. The MDPS then re-enables LKAS before
+    # it is asked to steer.
+    angle = steering_angle(self.samples[0, 0x2B0][1]) if (0, 0x2B0) in self.samples else 0.
+    wheel_raw = self.max_wheel_raw()
+    # The Panda's floor state right now: its standby flag is our last frame's.
+    floor_now = self.last_standby and self.panda_paused and wheel_raw < FLOOR_PAUSE_RAW
+    if floor_now and not self.floor_paused:
+      self.floor_pauses += 1
+    if self.floor_paused and not floor_now:
+      self.floor_restored_at = now_us
+      self.floor_settles += 1
+    self.floor_paused = floor_now
+    settling = self.floor_restored_at is not None and 0 <= now_us - self.floor_restored_at < FLOOR_SETTLE_US
+    panda_window = self.panda_paused or (self.panda_pause_end is not None and
+                                         0 <= now_us - self.panda_pause_end < PANDA_GRACE_US)
+    panda_allows = panda_window and (abs(angle) >= PANDA_STANDBY_ANGLE_DEG or wheel_raw < PANDA_STANDBY_LOW_SPEED_RAW)
+    hold = bool(active and self.last_active and self.last_standby and settling and panda_allows)
     torque = 0
-    if active and self.last_active and lateral_enabled and not self.driver_paused:
+    if active and self.last_active and lateral_enabled and not self.driver_paused and not hold:
       # 0.3.14: never ask for more than the host cap (MDPS faults at >=256).
       target = max(-REQUEST_CAP, min(REQUEST_CAP, round(requested_torque)))
       driver_data = self.samples[0, 0x250][1]
@@ -371,10 +430,20 @@ class Controller:
     # the wheel at STANDBY_ANGLE_DEG or more, clear the request bit until the
     # angle is back under it or the pause ends. The MDPS then has no request to
     # time; the firmware keeps the session during the pause (+500 ms).
+    # 0.3.16: also below STANDBY_LOW_SPEED_KPH at any angle (low-speed standby),
+    # and while settling after the floor returned (hold, above).
     standby = False
-    if active and self.last_active and self.driver_paused and torque == 0:
-      if abs(steering_angle(self.samples[0, 0x2B0][1])) >= STANDBY_ANGLE_DEG:
-        standby, request_bit, cut = True, False, False
+    if active and self.last_active and torque == 0:
+      low_speed = wheel_raw < STANDBY_LOW_SPEED_RAW
+      if self.driver_paused and (abs(angle) >= STANDBY_ANGLE_DEG or low_speed):
+        standby = True
+      elif hold:
+        standby = True
+      # Never let the request return while the Panda is still showing the real speed.
+      elif floor_now:
+        standby = True
+      if standby:
+        request_bit, cut = False, False
         self.angle_frames = 0
     if standby and not self.last_standby:
       self.standbys += 1
@@ -386,6 +455,8 @@ class Controller:
     self.last_request_bit = request_bit
     if active and self.driver_paused:
       self.reason = "driver_pause"
+    elif active and hold:
+      self.reason = "floor_settle"
     elif active and not lateral_enabled:
       self.reason = "driver_resume_wait"
     return frames

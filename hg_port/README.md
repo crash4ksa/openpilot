@@ -7,7 +7,7 @@ This branch (`azera-hg-lateral-beta`) is sunnypilot v0.10.1 `staging-tici` with 
 
 | | |
 |---|---|
-| Version | **v0.3.15** + the "Speed Too High" fix (see [CHANGELOG.md](CHANGELOG.md)) |
+| Version | **v0.3.16** (see [CHANGELOG.md](CHANGELOG.md)) |
 | Base | sunnypilot v0.10.1 `staging-tici`, commit `1f7233c` (a prebuilt release branch) |
 | Device | original **comma three** with the internal **DOS Panda (STM32F413, "F4")**, AGNOS 12.8 |
 | Not supported | comma 3X / any H7 Panda, other sunnypilot versions, other HG cars without testing |
@@ -92,6 +92,8 @@ Everything runs at 100 Hz (one `0x248` frame every 10 ms). Both the comma and th
 4. **Engagement.** The arming edge is turned into an "enable" button event, so sunnypilot engages without cruise control. Cruise state is shown but does not gate anything. MADS is off for this car.
 5. **Steering.** The request bit goes on, and torque ramps up from zero at up to 5 counts per frame. If no request starts within 500 ms of arming, both sides disarm.
 6. **Driver takes over.** When your torque on the wheel reaches **150** (MDPS units), both sides enter a **driver pause**: the comma sends zero torque, and the PID is reset. The pause ends when your torque has stayed below **100** for **300 ms** on the comma (200 ms on the Panda, so the Panda is always ready first). Torque then resumes from zero.
+
+   **Below 40 km/h** the request bit also goes off during the pause (low-speed standby, v0.3.16), and only then does the Panda show the MDPS the real speed, so you get the normal light low-speed steering. When the Panda's pause ends, or the car reaches 40 km/h, 51 km/h goes back at once. The request bit stays off **300 ms** more, so the MDPS has re-enabled before it's asked to steer: steering takes back over about 0.5 s after you let go.
 7. **Disengaging:**
    - pressing LKAS again;
    - any input going stale or invalid;
@@ -115,9 +117,17 @@ The facelift MDPS has rules nobody had documented. They were measured on that MD
 | **Releasing torque too fast** faults it. | Route `00000003`: 42 of 44 faults came while the request fell 6 counts per frame for 3–5 frames in a row. Ramping up at 4 per frame never faulted. | Build-up and release at **5 counts per frame**, tested on the car with no faults. 6 is used only when the Panda's driver limiter demands a faster drop. |
 | The **request bit on with the wheel past 90°** for about **0.95 s** faults it, even at zero torque. | Faults after exactly 95 frames past 90°. Route `00000018`: 6 of 6 faults in hand-steered turns (228–396°). | **Standby:** while you steer past 85°, the request bit is off. Also, after 0.75 s past 85° with the comma steering, the bit is cut for 2 frames. |
 | It does not steer at **low speed**: it enables from about 50 km/h and keeps working down to about 45 km/h. | MDPS behaviour on the car; a 0 km/h test with a raised speed worked. | **Speed floor:** the Panda raises the vehicle speed in the copies of `0x316` (EMS11) and `0x4F0` (CLU1) that go to the MDPS to at least **51 km/h**. |
+| Showing it a speed below its range **while the request bit is on** ends lane keeping. Giving 51 back in the same frame as a request doesn't let it re-enable. | v0.3.14 showed the real speed for the whole driver pause with the request bit on; steering disengaged on the car (Dec 18). | **Low-speed standby (v0.3.16):** real speed only after the request bit is off; 51 back 300 ms before the request returns. |
 | Bit 13 of `0x248` (set by the stock camera) leads to `FailStat` when copied. | `FailStat` about 27 ms after the bit appeared, in all three attempts. | The port always sends bit 13 as 0, and the Panda rejects frames with it set. |
 
-**About the speed floor.** Only the MDPS sees the raised speed, and only while the Panda runs safety mode 35, whether or not steering is engaged. The car, the cluster and the comma all see the true speed. Real speeds above 51 km/h pass unchanged, and the wheel-speed message `0x4B0` is never changed. The side effect: at parking speeds the MDPS gives the power assist it would give at 51 km/h, so the wheel is heavier than stock while the comma is running. v0.3.14 tried sending the real speed while the driver steers; on the car that disengaged steering, and v0.3.15 went back to "always on".
+**About the speed floor.** Only the MDPS sees the raised speed, and only while the Panda runs safety mode 35, whether or not steering is engaged. The car, the cluster and the comma all see the true speed. Real speeds above 51 km/h pass unchanged, and the wheel-speed message `0x4B0` is never changed.
+
+The side effect: at parking speeds the MDPS gives the power assist it would give at 51 km/h, so the wheel is heavier than stock while the comma is running. The history:
+- v0.3.14 sent the real speed for the whole driver pause, with the request bit still on; that disengaged steering on the car.
+- v0.3.15 kept the floor always on.
+- v0.3.16 shows the real speed only during an armed low-speed standby, while you steer below 40 km/h with the request bit already off (§2).
+
+When you drive with the comma not engaged, the MDPS still sees 51.
 
 **Torque at standstill.** DiagZone showed about 13.7 Nm of motor torque with profile A at a stop and about 18.7 Nm with profile B. Higher gains reach the 250-count cap sooner. The MDPS's own assist curve then sets the final torque.
 
@@ -163,7 +173,7 @@ All signals are defined in [`opendbc_repo/opendbc/dbc/hyundai_azera_hg_receive_o
 
 ## 5. The Panda firmware: safety mode 35
 
-Source: [`opendbc_repo/opendbc/safety/modes/hyundai_hg.h`](../opendbc_repo/opendbc/safety/modes/hyundai_hg.h) plus the HG blocks in [`safety.h`](../opendbc_repo/opendbc/safety/safety.h). The board-side changes are in [`dev/panda/board`](dev/panda/board). The signed image is [`panda/board/obj/panda.bin.signed`](../panda/board/obj/panda.bin.signed) (version `HG-BETA384-v0.3.15-unknown-DEBUG`, sha256 `644a2818…4abf4c7`). pandad flashes it automatically at start whenever the Panda holds a different image.
+Source: [`opendbc_repo/opendbc/safety/modes/hyundai_hg.h`](../opendbc_repo/opendbc/safety/modes/hyundai_hg.h) plus the HG blocks in [`safety.h`](../opendbc_repo/opendbc/safety/safety.h). The board-side changes are in [`dev/panda/board`](dev/panda/board). The signed image is [`panda/board/obj/panda.bin.signed`](../panda/board/obj/panda.bin.signed) (version `HG-BETA384-v0.3.16-unknown-DEBUG`, sha256 `e191c7a1…c764ac7`). pandad flashes it automatically at start whenever the Panda holds a different image.
 
 **Identity.** `SAFETY_HYUNDAI_HG = 35` is a local number, not an upstream allocation. The mode only transmits and forwards with safety parameter `12672` (384 | 0x1000 | 0x2000). Any other parameter gives no TX and no forwarding.
 
@@ -210,7 +220,7 @@ Losing any of them disarms.
 - **driver pause:** after the driver crosses 150, at most 50 ms of in-flight torque is accepted. The first zero frame closes that window. After that, no torque is accepted until the driver has been under 100 for 200 ms;
 - **request bit off means cancel.** It disarms, except in two cases:
   - **request cut:** up to 2 frames, after at least 75 request frames, at most once per 700 ms. Torque in a cut frame still passes every limit;
-  - **standby:** zero torque, during the driver pause or up to 500 ms after it, with the Panda's own angle reading at 80° or more. Any length is allowed;
+  - **standby:** zero torque, during the driver pause or up to 500 ms after it, with the Panda's own angle reading at 80° or more **or the car below 48 km/h** (v0.3.16). Any length is allowed;
 - any rejection disarms. The first rejection is recorded and printed by the main loop as a `HG_TX_REJECT_V2` line in the pandad log, with the reason bits, timing, data, counter, state and which inputs were bad.
 
 `0x3A0` frames must:
@@ -230,6 +240,13 @@ State 2 ("steering") is allowed only while a request is actually live.
 - `0x164` (ESC/VSM) goes CAN0 → CAN2 only, unchanged, in both content and timing.
 - CAN2 → CAN0: MDPS feedback and diagnostics. Car-side IDs (`0x4B0`, `0x316`, `0x4F0`) and camera IDs are never sent back, so loops are impossible.
 - Speed floor: on the private copy going to CAN2 only, `0x316` byte 6 and the `0x4F0` speed field are raised to 51 km/h (raw 102, or 64 in mph mode). Counters and every other bit are preserved. Raw receive data and host TX are never changed.
+- The floor is lifted (the MDPS gets the real speed) only when all of these hold (`hg_speed_floor_active`, v0.3.16):
+  - armed;
+  - the last accepted frame was a standby frame;
+  - the driver pause holds;
+  - the wheels are below 40 km/h.
+
+  Anything else, including disarming, brings 51 back at once.
 - A closed or stuck relay (MDPS feedback `0x250` appearing on CAN0, or `0x4B0` / `0x316` on CAN2) is a relay malfunction, which stops everything.
 - In this mode a brake press does not clear `controls_allowed`. All other modes are unchanged.
 
@@ -300,7 +317,10 @@ All values live in [`beta_config.py`](../opendbc_repo/opendbc/car/hyundai_hg/bet
 | `RT_DELTA` (hg_controller) | 150 | Maximum change per 250 ms. |
 | `MAX_ANGLE_DEG` / `FRAMES` / `CUT_FRAMES` | 85 / 75 / 2 | Request cut while the comma itself holds the wheel past 85°. |
 | `STANDBY_ANGLE_DEG` | 85 | Standby while you steer past it. |
-| `MDPS_*_SPEED_FLOOR_KPH` | 51 | Speed the MDPS is shown at minimum (always on). |
+| `STANDBY_LOW_SPEED_KPH` | 40 | Standby at any angle while you steer below it (Panda allows up to 48). |
+| `MDPS_*_SPEED_FLOOR_KPH` | 51 | Speed the MDPS is shown at minimum. |
+| `FLOOR_PAUSE_MAX_KPH` | 40 | Below this, during a low-speed standby, the MDPS gets the real speed. |
+| `STANDBY_FLOOR_SETTLE_S` | 0.3 | After 51 returns, the request stays off this long. |
 | `MIN_ACTIVE_SPEED_KPH` / `MIN_ENGAGE_SPEED_KPH` | −3.6 | Steering and engagement allowed from standstill. |
 | `MAX_DEVELOPMENT_SPEED_KPH` | 160 | Upper limit; the same in the Panda. |
 | `GEAR_UNKNOWN_HOLD_S` | 0.5 | Brief unknown gear tolerated. |
@@ -324,11 +344,15 @@ Profile B is the default since v0.3.15. On the car it fixed weak centring at 80 
 
 **Needs confirming on the road:**
 - **Standby** (v0.3.15) for hand-steered turns past 90° has only been replayed against logs. Confirm that the MDPS stays fault-free and resumes promptly.
+- **Low-speed standby with the real speed** (v0.3.16) is tested only on the bench. Confirm:
+  - light steering while you steer below 40 km/h;
+  - no MDPS fault;
+  - steering resumes about 0.5 s after you let go, also when you speed up past 40 while still steering.
 - **Above 90 km/h**: centring with profile B, whether the 256-count rule still holds at speed, and fault behaviour.
 - **The comma holding the wheel past 90° on its own** (rare with the cap) is covered only by the 2-frame cut. That delays a fault by about 0.2 s; it does not prevent it.
 
 **Known limits of the design:**
-- The speed floor makes the steering heavier than stock at parking speeds while the comma runs.
+- The speed floor makes the steering heavier than stock at low speed whenever you drive without the comma steering (the MDPS is shown 51 km/h). Since v0.3.16 the steering is light while you take over from the comma below 40 km/h.
 - F4 Panda only, and tied to sunnypilot `1f7233c`. Rebasing onto newer sunnypilot means porting the 29 files and rebuilding the firmware.
 - Safety mode 35 and the speed floor are local to this port. They do not meet upstream openpilot safety policy and would need a different design to be upstreamed.
 - The i40 camera is fitted but unused.

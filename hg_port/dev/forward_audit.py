@@ -18,7 +18,7 @@ class ForwardAudit:
     if parameter not in (384,4480,12672):
       raise ValueError('Unsupported HG audit profile')
     self.parameter = parameter
-    if firmware_revision not in (7,8,9,10,11,14,15):
+    if firmware_revision not in (7,8,9,10,11,14,15,16):
       raise ValueError('Unsupported HG forwarding revision')
     self.firmware_revision = firmware_revision
     # v0.3.14 firmware: floor 51 km/h, suspended during the driver pause. The
@@ -37,8 +37,9 @@ class ForwardAudit:
   PAUSE_SKIP = .5
 
   def floor_uncertain(self, stamp):
-    # v0.3.14 only: v0.3.15 applies the floor all the time again.
-    return (self.firmware_revision == 14 and self.last_effort is not None and
+    # v0.3.14: paused for the whole driver pause; v0.3.15: never paused; v0.3.16:
+    # paused only in an armed low-speed standby, which needs the driver pause.
+    return (self.firmware_revision in (14, 16) and self.last_effort is not None and
             stamp-self.last_effort <= self.PAUSE_SKIP)
 
   def destinations(self, bus, address):

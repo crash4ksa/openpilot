@@ -40,7 +40,11 @@ SAFETY_PARAM = 384 | 0x1000 | 0x2000
 # steers (pausing it disengaged steering on the car; hg_nopause.py worked).
 MDPS_EMS_SPEED_FLOOR_KPH = 51
 MDPS_CLU_SPEED_FLOOR_KPH = 51
-MDPS_SPEED_FLOOR_PAUSED_DURING_OVERRIDE = False
+# 0.3.16: the floor pauses only in a low-speed standby (see STANDBY_* below):
+# the MDPS sees the real speed, for the normal light low-speed assist, only
+# while you steer below FLOOR_PAUSE_MAX_KPH with the request bit already off.
+MDPS_SPEED_FLOOR_PAUSED_DURING_OVERRIDE = True
+FLOOR_PAUSE_MAX_KPH = 40  # the same in the Panda (HG_FLOOR_PAUSE_MAX_SPEED_RAW)
 # 0.3.14: the MDPS faults when the request bit stays set with the wheel past 90
 # degrees for 0.95 s (Dec 18: both faults after exactly 95 frames at 90 degrees
 # or more; confirmed by the user). As opendbc does for Hyundai, clear the request
@@ -59,6 +63,17 @@ GEAR_UNKNOWN_HOLD_S = 0.5
 # MDPS faults were 90-degree faults in hand-steered turns (228-396 degrees), and
 # the 2-frame cut only delayed them by ~0.2 s. The firmware keeps the session.
 STANDBY_ANGLE_DEG = 85.
+# 0.3.16: low-speed standby. While the driver pause holds below this speed
+# (max wheel speed), the request bit is cleared at any angle, and the Panda
+# then shows the MDPS the real speed. v0.3.14 changed the speed with the
+# request bit still set, and the MDPS disengaged. The Panda allows standby
+# below 48 km/h; the comma enters it below 40 and keeps it while settling.
+STANDBY_LOW_SPEED_KPH = 40.
+# 0.3.16: after 51 km/h returns to the MDPS (pause end, or 40 km/h reached),
+# the request bit stays off this long, so the MDPS has re-enabled LKAS before
+# it is asked to steer. Must end inside the Panda's 500 ms grace (the Panda's
+# pause ends 100 ms before the comma's).
+STANDBY_FLOOR_SETTLE_S = 0.3
 CAMERA_REQUIRED = False
 # Below zero on purpose (0.3.12, as SPAS 0.4.6). car_specific.py raises
 # belowSteerSpeed / belowEngageSpeed when vEgo is under these, and the filtered
