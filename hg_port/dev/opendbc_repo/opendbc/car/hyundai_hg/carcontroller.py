@@ -58,7 +58,7 @@ class CarController(CarControllerBase):
       "request_bit": CS.hg.last_request_bit, "angle_cuts": CS.hg.angle_cuts,
       "standby": CS.hg.last_standby, "standbys": CS.hg.standbys,
       "floor_paused": CS.hg.floor_paused, "floor_pauses": CS.hg.floor_pauses,
-      "floor_settles": CS.hg.floor_settles,
+      "floor_settles": CS.hg.floor_settles, "arm_settles": CS.hg.arm_settles,
       "driver_paused": CS.hg.driver_paused,
       "reason": CS.hg.reason, "generated_frames": len(frames),
       "hud_state": hud_state, "hud_sent": hud_sent, "hud_external_source_seen": CS.hg_hud_external_seen,

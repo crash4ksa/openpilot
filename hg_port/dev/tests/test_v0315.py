@@ -55,7 +55,7 @@ def test_config_and_firmware_agree():
   assert cfg.MAX_DEVELOPMENT_SPEED_KPH == 160. and "(hg_max_wheel_speed <= 5120U)" in text and 160 * 32 == 5120
   # 0.3.16: the floor pauses only in a low-speed standby (tests/test_v0316.py).
   assert cfg.MDPS_SPEED_FLOOR_PAUSED_DURING_OVERRIDE
-  assert re.search(r"static bool hg_speed_floor_active\(void\) \{\s*return !\(controls_allowed && hg_standby && hg_driver_paused &&", text)
+  assert "floor = !(hg_standby && hg_driver_paused && (hg_max_wheel_speed < HG_FLOOR_PAUSE_MAX_SPEED_RAW));" in text  # 0.3.17 form
   assert safety.count("hg_speed_floor_active() &&") == 2
   assert cfg.STANDBY_ANGLE_DEG == 85. and "#define HG_STANDBY_MIN_ANGLE_RAW 800" in text  # firmware 80 deg
   assert "#define HG_STANDBY_GRACE_US 500000U" in text

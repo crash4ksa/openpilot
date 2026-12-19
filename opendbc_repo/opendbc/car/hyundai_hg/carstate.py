@@ -5,7 +5,7 @@ from opendbc.car.common.conversions import Conversions as CV
 from opendbc.car.interfaces import CarStateBase
 from opendbc.car.hyundai_hg.parser import HGCanParser
 from opendbc.car.hyundai_hg.values import DBC_NAME, decode_buses
-from opendbc.car.hyundai_hg.beta_config import BETA_CAR, GEAR_UNKNOWN_HOLD_S
+from opendbc.car.hyundai_hg.beta_config import BETA_CAR, BRAKE_DISAGREE_S, GEAR_UNKNOWN_HOLD_S
 from opendbc.car.hyundai_hg.hg_controller import Controller
 
 
@@ -73,7 +73,10 @@ class CarState(CarStateBase):
         self.brake_disagreement_since = now
     else:
       self.brake_disagreement_since = None
-    brake_disagrees = self.brake_disagreement_since is not None and now - self.brake_disagreement_since > 50_000_000
+    # 0.3.17: same window as the Panda and the controller (was 50 ms; on release the
+    # ABS bit drops about 50 ms before the engine switch).
+    brake_disagrees = (self.brake_disagreement_since is not None and
+                       now - self.brake_disagreement_since > int(BRAKE_DISAGREE_S * 1e9))
 
     ret.gearShifter = self.parse_gear_shifter({0: "P", 7: "R", 6: "N", 5: "D"}.get(int(cp.vl["AZERA_GEAR_59B"]["GearRaw"])))
     # 0.3.14: a gear value outside P/R/N/D appears for a moment while shifting

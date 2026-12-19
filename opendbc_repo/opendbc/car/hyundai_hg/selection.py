@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-BUILD_ID = "HG-LATERAL-BETA-0.3.16"
+BUILD_ID = "HG-LATERAL-BETA-0.3.17"
 
 def selection_path():
   # /data/openpilot/opendbc_repo/opendbc/car/hyundai_hg -> /data

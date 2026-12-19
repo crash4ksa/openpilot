@@ -80,6 +80,10 @@ def main():
       assert cfg.MDPS_SPEED_FLOOR_PAUSED_DURING_OVERRIDE and cfg.FLOOR_PAUSE_MAX_KPH == 40
       assert (cfg.STANDBY_LOW_SPEED_KPH, cfg.STANDBY_FLOOR_SETTLE_S) == (40., 0.3)
       assert (hgc.FLOOR_PAUSE_RAW, hgc.STANDBY_LOW_SPEED_RAW, hgc.FLOOR_SETTLE_US) == (1280, 1280, 300_000)
+      # 0.3.17: floor only while engaged; arm settle below 55 km/h; brake signals may disagree 200 ms.
+      assert cfg.MDPS_SPEED_FLOOR_ONLY_WHILE_ENGAGED and (cfg.ARM_SETTLE_MAX_KPH, cfg.BRAKE_DISAGREE_S) == (55., .2)
+      assert (hgc.ARM_SETTLE_MAX_SPEED_RAW, hgc.BRAKE_DISAGREE_US) == (1760, 200_000)
+      assert hgc.FLOOR_SETTLE_US < hgc.ARM_WAIT_US
   for value in (-384, 0, 384):
     frame = pack_request(bytes.fromhex("00040004"), value, True, 15)
     assert checksum_ok(0x248, frame)
@@ -88,7 +92,7 @@ def main():
     flagged = pack_request(bytes.fromhex("00e403e7"), value, True, 15)
     assert checksum_ok(0x248, flagged) and not int.from_bytes(flagged[:3], "little") & (1 << 13)
   assert Controller().step(384, True, 0) == []
-  print(json.dumps({"result": "PASS", "checks": "imports, no-input inhibition, PID parameters, rates 5/5, cap 250, floor 51, 90-degree cut, standby, 160 km/h, encoding, F4 signature",
+  print(json.dumps({"result": "PASS", "checks": "imports, no-input inhibition, PID parameters, rates 5/5, cap 250, floor 51 while engaged, arm settle, brake 200 ms, 90-degree cut, standby, 160 km/h, encoding, F4 signature",
                     "physical_mdps_validation": False, "can_tx": 0}))
 
 if __name__ == "__main__":

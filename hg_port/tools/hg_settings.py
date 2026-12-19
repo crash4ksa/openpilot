@@ -4,7 +4,7 @@
   python3 /data/openpilot/hg_port/tools/hg_settings.py
 
 Read only: changes no file or parameter, sends no CAN, opens no Panda connection.
-Each value is compared with the v0.3.16 settings ("OK", or "CHANGED" with the
+Each value is compared with the v0.3.17 settings ("OK", or "CHANGED" with the
 expected value). Installed files are compared with hg_port/manifest.json in the
 checkout, or with a recovery package folder (/data/hg-0*) for the same build. The live part needs openpilot running (ignition on) and waits
 up to 3 seconds for it.
@@ -29,9 +29,10 @@ SELECTION = DATA / "azera-hg-beta-state/selection.json"
 JOURNAL = DATA / "azera-hg-recovery-state/journal.json"
 PARAMS = DATA / "params/d"
 
-FW_0316 = "e191c7a13ae1e11ee82a8ef5167155e39fa774cdda1e367b5cc485b59c764ac7"
+FW_0317 = "c8c216451f11b6e0e8a544426c07efc320a27fb84925b5935c6ddb57543a05e7"
 FW_KNOWN = {
-  FW_0316: "v0.3.16 as shipped",
+  FW_0317: "v0.3.17 as shipped",
+  "e191c7a13ae1e11ee82a8ef5167155e39fa774cdda1e367b5cc485b59c764ac7": "v0.3.16",
   "644a2818b59d11a3042c613b10248001c6290d03bc4a160ebe6192ef29abf4c7": "v0.3.15",
   "02f2cbd05e7bd0dabbb051202117588c2a8183c628c29a573efa6b05c5d4450b": "v0.3.14",
   "0def09e98f69c63399e285f13f585862dad204b610c2b72e448e72d845b59a58": "v0.3.14 + hg_nopause",
@@ -114,7 +115,7 @@ def install(cfg_build):
   if JOURNAL.is_file():
     j = json.loads(JOURNAL.read_text())
     row("install state", f"{j.get('phase')} ({j.get('build_id', '?')})")
-  row("comma build", str(cfg_build), "HG-LATERAL-BETA-0.3.16")
+  row("comma build", str(cfg_build), "HG-LATERAL-BETA-0.3.17")
   if m:
     bad = [e["path"] for e in m["files"] if not (ROOT / e["path"]).is_file() or sha(ROOT / e["path"]) != e["after_sha256"]]
     name = "hg_port/manifest.json" if pkg.name == "hg_port" else pkg.name
@@ -139,15 +140,21 @@ def comma_side(sel):
   row("speed range", f"{cfg.get('MIN_ACTIVE_SPEED_KPH')} to {cfg.get('MAX_DEVELOPMENT_SPEED_KPH')} km/h", "-3.6 to 160.0 km/h")
   pause_kph = cfg.get("FLOOR_PAUSE_MAX_KPH")
   floor = f"{cfg.get('MDPS_EMS_SPEED_FLOOR_KPH')}/{cfg.get('MDPS_CLU_SPEED_FLOOR_KPH')} km/h, " + \
-          ((f"off <{pause_kph} km/h in override" if pause_kph else "off in override")
-           if cfg.get("MDPS_SPEED_FLOOR_PAUSED_DURING_OVERRIDE") else "always on")
-  row("speed floor", floor, "51/51 km/h, off <40 km/h in override")
+          ("only while engaged" if cfg.get("MDPS_SPEED_FLOOR_ONLY_WHILE_ENGAGED") else "also when not engaged")
+  row("speed floor", floor, "51/51 km/h, only while engaged")
+  pause = ((f"real speed <{pause_kph:g} km/h in override" if pause_kph else "real speed in override")
+           if cfg.get("MDPS_SPEED_FLOOR_PAUSED_DURING_OVERRIDE") else "none")
+  row("floor pause", pause, "real speed <40 km/h in override")
   row("90 deg cut", f"{cfg.get('MAX_ANGLE_CUT_FRAMES')} frames after {cfg.get('MAX_ANGLE_FRAMES')} past {cfg.get('MAX_ANGLE_DEG')}", "2 frames after 75 past 85.0")
   sb, low = cfg.get("STANDBY_ANGLE_DEG"), cfg.get("STANDBY_LOW_SPEED_KPH")
   text = (f"override past {sb:g} deg" + (f" or <{low:g} km/h" if low else "")) if sb else "not in this build"
   row("standby", text, "override past 85 deg or <40 km/h")
   settle = cfg.get("STANDBY_FLOOR_SETTLE_S")
   row("floor settle", f"{settle:g} s" if settle else "none", "0.3 s")
+  arm_kph = cfg.get("ARM_SETTLE_MAX_KPH")
+  row("arm settle", f"{settle:g} s below {arm_kph:g} km/h" if arm_kph and settle else "none", "0.3 s below 55 km/h")
+  brake_s = cfg.get("BRAKE_DISAGREE_S")
+  row("brake signals", f"may disagree {brake_s * 1000:g} ms" if brake_s else "may disagree 50 ms", "may disagree 200 ms")
   cs = ROOT / "selfdrive/car/car_specific.py"
   text = cs.read_text() if cs.is_file() else ""
   alert = ("follows the speed limit" if "MAX_DEVELOPMENT_SPEED_KPH / 3.6" in text else
@@ -170,14 +177,14 @@ def comma_side(sel):
 def firmware():
   print("\nPanda firmware")
   if not FW.is_file():
-    row("image", "missing", "v0.3.16 as shipped")
+    row("image", "missing", "v0.3.17 as shipped")
     return
   b = FW.read_bytes()
   h = hashlib.sha256(b).hexdigest()
   found = re.search(rb"HG-BETA384-[ -~]*?-(?:DEBUG|RELEASE)", b)
   version = found.group().decode() if found else "no HG version text"
   print(f"  {'version text':<19}{version}")
-  row("image", f"{FW_KNOWN.get(h, 'unknown image')} ({h[:8]})", f"v0.3.16 as shipped ({FW_0316[:8]})")
+  row("image", f"{FW_KNOWN.get(h, 'unknown image')} ({h[:8]})", f"v0.3.17 as shipped ({FW_0317[:8]})")
   limits = None
   for o in range(0, len(b) - 0x30, 4):
     if struct.unpack_from("<i", b, o)[0] == 384:
@@ -200,8 +207,9 @@ def firmware():
       if v in SPEED_RAW:
         speeds.append(SPEED_RAW[v])
   row("speed limit", f"{speeds[0]} km/h" if len(speeds) == 1 else "could not read from the image", "160 km/h")
-  if h == FW_0316:
-    print(f"  {'floor / standby':<19}51 km/h, real speed only in standby below 40; standby past 80 deg or below 48 km/h")
+  if h == FW_0317:
+    print(f"  {'floor / standby':<19}51 km/h only while engaged; real speed in standby below 40; standby past 80 deg or below 48 km/h")
+    print(f"  {'brake signals':<19}may disagree 200 ms")
   sig = PARAMS / "PandaSignatures"
   if sig.is_file():
     row("on the Panda now", "yes" if sig.read_bytes() == b[-128:] else "no, reboot to flash it", "yes")
@@ -278,9 +286,9 @@ def main():
     print("  (live part timed out; the sections above are complete)")
   print()
   if changed:
-    print("RESULT: differs from the expected v0.3.16 settings in: " + ", ".join(changed))
+    print("RESULT: differs from the expected v0.3.17 settings in: " + ", ".join(changed))
   else:
-    print("RESULT: everything matches the expected v0.3.16 settings.")
+    print("RESULT: everything matches the expected v0.3.17 settings.")
   return 0
 
 

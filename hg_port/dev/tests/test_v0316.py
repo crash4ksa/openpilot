@@ -90,10 +90,10 @@ def shown_real(rec):
 
 def test_config_and_firmware_agree():
   text = HEADER.read_text()
-  assert selection.BUILD_ID == "HG-LATERAL-BETA-0.3.16"
+  assert selection.BUILD_ID.startswith("HG-LATERAL-BETA-0.3.1")  # 0.3.16+
   assert cfg.MDPS_SPEED_FLOOR_PAUSED_DURING_OVERRIDE and cfg.FLOOR_PAUSE_MAX_KPH == 40
   assert "#define HG_FLOOR_PAUSE_MAX_SPEED_RAW 1280U" in text and hg_controller.FLOOR_PAUSE_RAW == 1280
-  assert "return !(controls_allowed && hg_standby && hg_driver_paused && (hg_max_wheel_speed < HG_FLOOR_PAUSE_MAX_SPEED_RAW));" in text
+  assert "floor = !(hg_standby && hg_driver_paused && (hg_max_wheel_speed < HG_FLOOR_PAUSE_MAX_SPEED_RAW));" in text
   assert hg_controller.STANDBY_LOW_SPEED_RAW == 1280  # the comma enters standby where the floor can pause
   # Panda allows standby below 48 km/h; the comma's own checks keep margins inside it.
   assert "#define HG_STANDBY_MAX_LOW_SPEED_RAW 1536U" in text
@@ -116,7 +116,8 @@ def test_low_speed_override_shows_real_speed_and_resumes_after_the_settle(fwd_st
   rec = drive(s, plan)
   check_rules(rec)
   assert all(r["accepted"] and r["allowed"] and r["armed"] for r in rec)
-  assert all(r["request"] and r["ems"] == 51 for r in rec[:50])        # steering: floor
+  assert all(r["ems"] == 51 for r in rec[:50])                         # engaged: floor
+  assert all(r["request"] for r in rec[30:50])                         # steering after the 0.3.17 arm settle
   shown = shown_real(rec)
   assert shown and shown[0] in (50, 51, 52)                            # real speed as soon as standby is held
   assert all(not r["request"] for r in rec[50:shown[0] + 1])
@@ -157,7 +158,8 @@ def test_override_above_40_kmh_keeps_the_request_and_the_floor(fwd_stack):
           [dict(target=.3, speed_kph=45.)] * 80)
   rec = drive(s, plan)
   check_rules(rec)
-  assert all(r["accepted"] and r["allowed"] and r["request"] and r["ems"] == 51 for r in rec)
+  assert all(r["accepted"] and r["allowed"] and r["ems"] == 51 for r in rec)
+  assert all(r["request"] for r in rec[30:])                           # after the 0.3.17 arm settle
   assert (s.ci.CS.hg.standbys, s.ci.CS.hg.floor_pauses) == (0, 0)     # as v0.3.15
 
 
@@ -289,7 +291,7 @@ def test_firmware_lkas_press_in_low_speed_standby_disarms(hardware_forward):  # 
   n.rx(button=True, driver=300)
   assert not n.allowed
   n.tx(0, False, driver=300)
-  assert n.mdps() == (51, 102)                                         # disarmed: no standby, floor back
+  assert n.mdps() == (20, 40)                                          # 0.3.17: disarmed, last request off: real speed
 
 
 def test_firmware_torque_in_low_speed_standby_is_rejected(hardware_forward):  # noqa: F811
@@ -300,7 +302,7 @@ def test_firmware_torque_in_low_speed_standby_is_rejected(hardware_forward):  # 
   for _ in range(4):
     assert n.tx(0, False, driver=300)
   assert not n.tx(3, False, driver=300) and not n.allowed
-  assert n.mdps() == (51, 102)                                         # disarmed: 51 back at once
+  assert n.mdps() == (20, 40)                                          # 0.3.17: disarmed, last accepted request off
 
 
 def test_forward_audit_v16_skips_the_floor_check_only_around_driver_effort():

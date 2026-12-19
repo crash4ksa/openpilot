@@ -18,6 +18,19 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture
 def hardware_forward(monkeypatch):
+  """The F4 gateway with controls allowed (an engaged session). 0.3.17: the MDPS
+  speed floor applies only while engaged; hardware_forward_idle models not engaged."""
+  native = build_hardware_forward(monkeypatch)
+  native.lib.set_controls_allowed(True)
+  return native
+
+
+@pytest.fixture
+def hardware_forward_idle(monkeypatch):
+  return build_hardware_forward(monkeypatch)
+
+
+def build_hardware_forward(monkeypatch):
   driver = (ROOT/'panda/board/drivers/bxcan.h').read_text()
   block = driver.split('    // forwarding (panda only)\n', 1)[1].split('    safety_rx_invalid', 1)[0]
   wrapper = r'''
@@ -55,7 +68,7 @@ void test_mode(uint16_t mode, uint16_t param) { set_safety_hooks(mode, param); }
     void hardware_forward_input(CANPacket_t *input); unsigned char forwarded_mask(void);
     bool forwarded_checksum_ok(unsigned char); unsigned char forwarded_byte(unsigned char,unsigned char);
     unsigned char forwarded_bus(unsigned char); bool forwarded_skip(void);
-    void test_mode(unsigned short, unsigned short);
+    void test_mode(unsigned short, unsigned short); void set_controls_allowed(bool);
   ''')
   return native
 

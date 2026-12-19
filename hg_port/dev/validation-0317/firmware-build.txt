@@ -1,0 +1,5 @@
+ARM_GCC=<xpack-arm-none-eabi-gcc-14.2.1-1.1>/bin sh build_firmware.sh   (built twice, same bytes)
+-rw-r--r-- 1 root root 73132 Dec 19 16:54 board/obj/panda.bin.signed
+c8c216451f11b6e0e8a544426c07efc320a27fb84925b5935c6ddb57543a05e7  board/obj/panda.bin.signed
+HG-BETA384-v0.3.17-unknown-DEBUG
+c8c216451f11b6e0e8a544426c07efc320a27fb84925b5935c6ddb57543a05e7  ../panda/board/obj/panda.bin.signed

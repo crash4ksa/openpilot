@@ -348,7 +348,7 @@ uint8_t safety_fwd_bus_mask(int bus_num, int addr) {
 
 // Called on a private forwarding copy, before the transport checksum is set.
 // Never alters raw RX, CAN0, camera1, wheel speeds, RPM, or host TX.
-// 0.3.14: floor 51 km/h. 0.3.16: paused only in a low-speed standby (hg_speed_floor_active).
+// 0.3.14: floor 51 km/h. 0.3.16: paused in a low-speed standby. 0.3.17: only while engaged (hg_speed_floor_active).
 void safety_fwd_prepare(CANPacket_t *msg, uint8_t source, uint8_t destination) {
   if ((current_safety_mode == SAFETY_HYUNDAI_HG) &&
       (current_safety_param == HG_ZERO_SPEED_PARAM) && !relay_malfunction &&

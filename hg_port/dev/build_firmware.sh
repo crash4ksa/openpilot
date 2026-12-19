@@ -3,7 +3,7 @@
 #
 # Needs: xPack GNU Arm Embedded GCC 14.2.1-1.1, scons, pycryptodome (Python).
 # With exactly that compiler the build is reproducible: it rebuilt the shipped
-# v0.3.11 image byte for byte and gives v0.3.16 sha256 e191c7a1...c764ac7.
+# v0.3.11 image byte for byte and gives v0.3.17 sha256 c8c21645...43a05e7.
 # GCC 10.3, 12.3, 13.2 and 13.3 build working images with different bytes.
 #
 #   ARM_GCC=/opt/xpack-arm-none-eabi-gcc-14.2.1-1.1/bin sh hg_port/dev/build_firmware.sh

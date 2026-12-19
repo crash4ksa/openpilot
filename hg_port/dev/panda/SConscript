@@ -3,7 +3,7 @@ import opendbc
 import subprocess
 
 PREFIX = "arm-none-eabi-"
-BUILDER = "HG-BETA384-v0.3.16"
+BUILDER = "HG-BETA384-v0.3.17"
 
 common_flags = []
 

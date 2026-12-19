@@ -26,6 +26,9 @@ PANDA_RELEASE_US = 200_000  # Panda driver pause ends 200 ms under DRIVER_RESUME
 PANDA_GRACE_US = 450_000  # Panda allows standby 500 ms after its pause ends
 PANDA_STANDBY_ANGLE_DEG = 82.  # Panda: 80 degrees
 PANDA_STANDBY_LOW_SPEED_RAW = 46 * 32  # Panda: below 48 km/h (1536)
+# 0.3.17: floor only while engaged; settle after arming below this speed.
+ARM_SETTLE_MAX_SPEED_RAW = int(cfg.ARM_SETTLE_MAX_KPH * 32)
+BRAKE_DISAGREE_US = int(cfg.BRAKE_DISAGREE_S * 1e6)  # Panda HG_BRAKE_DISAGREE_US
 RATE_UP = cfg.STEER_DELTA_UP
 RATE_DOWN = cfg.STEER_DELTA_DOWN
 RATE_DOWN_FIRMWARE = cfg.STEER_DELTA_DOWN_FIRMWARE
@@ -167,6 +170,9 @@ class Controller:
     self.button_down = True  # held-at-start must first be released
     self.armed = False
     self.armed_since = 0
+    self.arm_settle_us = 0  # 0.3.17
+    self.arm_settles = 0
+    self.last_arm_settle = False
     self.active_since = 0
     self.last_torque = 0
     self.last_active = False
@@ -274,6 +280,9 @@ class Controller:
       if down and not self.button_down:
         self.armed = not self.armed and self.ready(now_us)
         self.armed_since = now_us
+        # 0.3.17: the Panda starts sending 51 km/h to the MDPS now; below
+        # ARM_SETTLE_MAX_KPH the MDPS had the real speed, so let it settle.
+        self.arm_settle_us = FLOOR_SETTLE_US if self.max_wheel_raw() < ARM_SETTLE_MAX_SPEED_RAW else 0
       self.button_down = down
     if self.armed and not self.ready(now_us):
       self.armed = False
@@ -319,7 +328,7 @@ class Controller:
       (min(speeds) >= int((MIN_SPEED_KPH if self.armed else MIN_ENGAGE_SPEED_KPH) * 32) and
        max(speeds) <= int(MAX_SPEED_KPH * 32), "outside_development_speed_window"),
       ((engine[4] & 3) in (1, 2), "invalid_brake_switch"),
-      (self.brake_disagreement_since is None or now_us - self.brake_disagreement_since <= 50_000,
+      (self.brake_disagreement_since is None or now_us - self.brake_disagreement_since <= BRAKE_DISAGREE_US,
        "brake_signals_disagree"),
       (not body[0] & 64 and not body[2] & 1, "door_or_belt"),
       (not mdps[1] & 0xD8, "mdps_status_fault"),
@@ -360,6 +369,16 @@ class Controller:
     if self.armed and not self.last_active and now_us - self.armed_since > ARM_WAIT_US:
       self.armed = False
     active = bool(self.armed and controls_enabled and (lateral_enabled or pause_session) and inputs_ready and finite)
+    # 0.3.17: arm settle. Right after arming below 55 km/h the MDPS has just
+    # been given 51 km/h; send neutral frames (request bit off, zero torque)
+    # for FLOOR_SETTLE_US before the session's first request. The Panda allows
+    # 500 ms from arming to the first request.
+    arm_settle = bool(active and not self.last_active and 0 <= now_us - self.armed_since < self.arm_settle_us)
+    if arm_settle:
+      active = False
+      if not self.last_arm_settle:
+        self.arm_settles += 1
+    self.last_arm_settle = arm_settle
     if lateral_enabled and not self.driver_paused:
       self.driver_resume_at = None
     if active and not self.last_active:
@@ -457,6 +476,8 @@ class Controller:
       self.reason = "driver_pause"
     elif active and hold:
       self.reason = "floor_settle"
+    elif arm_settle:
+      self.reason = "arm_settle"
     elif active and not lateral_enabled:
       self.reason = "driver_resume_wait"
     return frames

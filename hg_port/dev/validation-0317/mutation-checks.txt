@@ -1,0 +1,16 @@
+v0.3.17 mutation checks: each new rule weakened in a copy of hg_port/dev, then the
+behaviour tests run (-x, config/text tests deselected): tests/test_v0317.py, test_v0316.py,
+test_v0315.py, test_v0314.py, test_driver_pause.py, test_camera_free.py, test_zero_speed.py.
+11 of 11 killed.
+
+KILLED    floor also when not engaged (fw)  <- tests/test_v0317.py::test_not_engaged_the_mdps_gets_the_real_speed[0]
+KILLED    floor dropped at disarm with the request still on (fw)  <- tests/test_v0317.py::test_lkas_press_while_steering_returns_real_speed_after_the_request_is_off[15.0]
+KILLED    brake window 50 ms (fw)  <- tests/test_v0317.py::test_brake_signal_disagreement_boundary[15-True-engine]
+KILLED    brake window 20 s (fw)  <- tests/test_v0317.py::test_firmware_brake_disagreement_boundary[21-False-engine]
+KILLED    no arm settle (host)  <- tests/test_v0317.py::test_arming_below_55_shows_51_then_requests_after_the_settle[5.0]
+KILLED    arm settle 150 ms (host)  <- tests/test_v0317.py::test_arming_below_55_shows_51_then_requests_after_the_settle[5.0]
+KILLED    arm settle at any speed (host)  <- tests/test_v0317.py::test_arming_above_55_requests_at_once[56.0]
+KILLED    brake window 50 ms (controller)  <- tests/test_v0317.py::test_brake_signal_disagreement_boundary[15-True-engine]
+KILLED    brake window 50 ms (carstate)  <- tests/test_v0317.py::test_brake_signal_disagreement_boundary[15-True-engine]
+KILLED    audit floors copies when not engaged  <- tests/test_v0317.py::test_forward_audit_v17_expects_real_speed_unless_a_request_is_recent
+KILLED    audit ignores request echoes  <- tests/test_v0317.py::test_forward_audit_v17_expects_real_speed_unless_a_request_is_recent

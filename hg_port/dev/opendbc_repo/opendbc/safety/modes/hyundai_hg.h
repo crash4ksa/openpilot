@@ -61,6 +61,11 @@ static bool hg_driver_release_pending;
 static uint32_t hg_driver_release_since;
 static bool hg_brake_disagrees;
 static uint32_t hg_brake_disagreement_since;
+// 0.3.17: the two brake signals may disagree this long. On release the ABS bit
+// (0x430) drops up to ~51 ms before the engine switch (0x329): route 00000028
+// had 91 disagreements of 0-51 ms and two releases over the old 50 ms limit,
+// each a disengagement. 200 ms still catches a stuck or broken signal.
+#define HG_BRAKE_DISAGREE_US 200000U
 static bool hg_tx_seen;
 static uint32_t hg_last_tx;
 static int hg_tx_counter;
@@ -114,11 +119,25 @@ static uint32_t hg_pause_end;
 // standby frame (request bit off, zero torque), the driver pause holds and the
 // car is below 40 km/h. When the pause ends (200 ms under 100) or the car
 // reaches 40 km/h, 51 km/h returns at once; the host keeps the request bit off
-// for 300 ms more, inside the 500 ms grace. Disarming (any rejection, LKAS
-// press, input fault) brings 51 back at once. Otherwise the floor applies.
+// for 300 ms more, inside the 500 ms grace.
+// 0.3.17: 51 km/h only while engaged. Not armed, the MDPS sees the real speed
+// (stock assist when you drive yourself), except while the last 0x248 it was
+// sent still had the request bit on: after a disarm 51 stays until a
+// request-off frame has been accepted, so the MDPS never sees a low speed with
+// a live request. On arming 51 starts at once and the host keeps the request
+// bit off for 300 ms below 55 km/h (the same settle the 0.3.16 drive used 52
+// times without a fault).
 #define HG_FLOOR_PAUSE_MAX_SPEED_RAW 1280U  // 40 km/h in 1/32 km/h
 static bool hg_speed_floor_active(void) {
-  return !(controls_allowed && hg_standby && hg_driver_paused && (hg_max_wheel_speed < HG_FLOOR_PAUSE_MAX_SPEED_RAW));
+  bool floor;
+  if (hg_last_request) {
+    floor = true;
+  } else if (!controls_allowed) {
+    floor = false;
+  } else {
+    floor = !(hg_standby && hg_driver_paused && (hg_max_wheel_speed < HG_FLOOR_PAUSE_MAX_SPEED_RAW));
+  }
+  return floor;
 }
 
 // Keep the prior sustained-rate ceiling (one accepted frame per 8000 us),
@@ -231,7 +250,7 @@ static bool hg_ready(void) {
   ready = ready && hg_drive && hg_body_ok &&
           // 0.3.15: up to 160 km/h (160 x 32 = 5120; was 90 km/h, 2880).
           hg_zero_speed && (hg_max_wheel_speed <= 5120U) &&
-          (!hg_brake_disagrees || (get_ts_elapsed(now, hg_brake_disagreement_since) <= 50000U)) &&
+          (!hg_brake_disagrees || (get_ts_elapsed(now, hg_brake_disagreement_since) <= HG_BRAKE_DISAGREE_US)) &&
           !relay_malfunction;
   return ready;
 }

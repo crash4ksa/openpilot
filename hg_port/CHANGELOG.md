@@ -1,6 +1,15 @@
 # Version history
 
-Full notes for v0.3.12 to v0.3.15 are in [release-notes/](release-notes/). Earlier versions are described in the `README*.md` and `VALIDATION*.md` files in [dev/](dev/).
+Full notes for v0.3.12 to v0.3.17 are in [release-notes/](release-notes/). Earlier versions are described in the `README*.md` and `VALIDATION*.md` files in [dev/](dev/).
+
+## v0.3.17 (Dec 19, 2026): new firmware
+
+- **Brake release no longer disengages.** Route `00000028` (v0.3.16) had two disengagements, both on brake release at about 20 km/h: the ABS brake bit (`0x430`) drops about 50 ms before the engine switch (`0x329`), and the 50 ms agreement limit was crossed twice (91 disagreements of 0–51 ms on the drive). The Panda, the controller and the car state now allow 200 ms. The car state's own 50 ms check was found by the new tests; it would have kept cancelling steering.
+- **Real speed to the MDPS when not engaged.** `hg_speed_floor_active` now gives 51 km/h only while armed, or while the last accepted `0x248` still had the request bit on (so after a disarm, 51 stays until a request-off frame has passed). Not engaged, the steering is stock.
+- **Arm settle.** Arming below 55 km/h sends request-off frames for 300 ms before the first request, so a request comes only after 51 km/h has been shown for 300 ms (the wait route `00000028` used 52 times with no fault).
+- `restore.py` stages in `/data/hg-248-recovery-stage-<version>`, so a leftover older stage no longer stops an install with "Stage identity mismatch".
+- `forward_audit.py` revision 17: copies to the MDPS are expected unchanged unless a request was sent in the last second.
+- **Tests:** 36 new tests (725 in total), including both brake releases from route `00000028` replayed in 10 ms steps. The older floor tests now model an engaged session. Mutation checks (11 of 11 caught) are in `dev/validation-0317/`.
 
 ## v0.3.16 (Dec 19, 2026): new firmware
 

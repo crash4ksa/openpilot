@@ -97,16 +97,18 @@ def test_bootstrap_never_authorizes_steering_from_bad_mdps(problem):
 def test_clu_loss_or_corruption_cancels_existing_request(problem):
   s=Stack()
   last=None
-  for i in range(60):
+  # 0.3.17: steering starts 300 ms after arming at low speed (arm settle), so the
+  # CLU problem starts at frame 50 instead of 20.
+  for i in range(90):
     frames=synthetic_inputs(i,speed_kph=0,button=i==5)
     updated=[]
     for f in frames:
       if f.address==0x4F0:
-        if i<20:last=f
+        if i<50:last=f
         else:
           if problem=='missing':continue
           if problem=='stale':
-            if i>20:continue
+            if i>50:continue
             f=last
           if problem=='counter_repeat':f=last
           if problem=='counter_jump':
@@ -117,8 +119,8 @@ def test_clu_loss_or_corruption_cancels_existing_request(problem):
           if problem=='dlc':f=CanData(f.address,f.dat[:7],f.src)
       updated.append(f)
     row=s.tick(updated,1_000_000_000+i*10_000_000,target_override=.2)
-    if i==19:assert row['controller']['applied_counts']>0
-    if i>=40:
+    if i==49:assert row['controller']['applied_counts']>0
+    if i>=70:
       assert not row['controller']['armed'] and not row['c_controls_allowed']
       assert row['controller']['applied_counts']==0
 

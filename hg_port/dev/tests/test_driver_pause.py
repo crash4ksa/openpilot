@@ -133,7 +133,7 @@ def test_async_brake_edges_tolerated_but_persistent_disagreement_cancels(disagre
   s = Stack()
   arm(s)
   rows = []
-  for i in range(10, 20):
+  for i in range(10, 40):  # 0.3.17: a 200 ms window (was 50 ms), so 300 ms of disagreement
     frames = synthetic_inputs(i, brake=True)
     if disagree or i < 13:
       frames = [CanData(f.address, bytes(8) if f.address == 0x430 else f.dat, f.src) for f in frames]

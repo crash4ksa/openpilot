@@ -44,6 +44,8 @@ MDPS_CLU_SPEED_FLOOR_KPH = 51
 # the MDPS sees the real speed, for the normal light low-speed assist, only
 # while you steer below FLOOR_PAUSE_MAX_KPH with the request bit already off.
 MDPS_SPEED_FLOOR_PAUSED_DURING_OVERRIDE = True
+# 0.3.17: 51 km/h only while engaged; not engaged, the MDPS sees the real speed.
+MDPS_SPEED_FLOOR_ONLY_WHILE_ENGAGED = True
 FLOOR_PAUSE_MAX_KPH = 40  # the same in the Panda (HG_FLOOR_PAUSE_MAX_SPEED_RAW)
 # 0.3.14: the MDPS faults when the request bit stays set with the wheel past 90
 # degrees for 0.95 s (Dec 18: both faults after exactly 95 frames at 90 degrees
@@ -74,6 +76,15 @@ STANDBY_LOW_SPEED_KPH = 40.
 # it is asked to steer. Must end inside the Panda's 500 ms grace (the Panda's
 # pause ends 100 ms before the comma's).
 STANDBY_FLOOR_SETTLE_S = 0.3
+# 0.3.17: the floor applies only while engaged, so on arming below this speed
+# the MDPS first gets 51 km/h and the request bit stays off STANDBY_FLOOR_SETTLE_S
+# (route 00000028: 52 request returns after that settle, MDPS active within
+# 20 ms each, no fault). Above it the MDPS already sees the real speed >= 51.
+ARM_SETTLE_MAX_KPH = 55.
+# 0.3.17: the engine brake switch (0x329) and the ABS brake bit (0x430) may
+# disagree this long before the inputs count as invalid (was 50 ms; on release
+# the ABS bit drops up to ~51 ms first, which disengaged twice on route 00000028).
+BRAKE_DISAGREE_S = 0.2
 CAMERA_REQUIRED = False
 # Below zero on purpose (0.3.12, as SPAS 0.4.6). car_specific.py raises
 # belowSteerSpeed / belowEngageSpeed when vEgo is under these, and the filtered

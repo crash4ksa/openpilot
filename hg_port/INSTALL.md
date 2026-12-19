@@ -53,7 +53,7 @@ If a check fails it tells you which one; fix it and run it again.
 python3 /data/openpilot/hg_port/tools/hg_settings.py
 ```
 
-This is read-only. It compares every setting, the 29 installed files and the Panda firmware with the expected v0.3.16 values. With the ignition on, it also shows what openpilot actually loaded. The last line should read `RESULT: everything matches the expected v0.3.16 settings.`
+This is read-only. It compares every setting, the 29 installed files and the Panda firmware with the expected v0.3.17 values. With the ignition on, it also shows what openpilot actually loaded. The last line should read `RESULT: everything matches the expected v0.3.17 settings.`
 
 ## Driving
 
