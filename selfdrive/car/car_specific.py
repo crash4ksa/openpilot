@@ -62,6 +62,11 @@ class CarSpecificEvents:
       from opendbc.car.hyundai_hg.beta_config import MAX_DEVELOPMENT_SPEED_KPH
       if CS.vEgo > MAX_DEVELOPMENT_SPEED_KPH / 3.6:
         events.add(EventName.speedTooHigh)
+      # 0.4.1 (dual port): a 5 s LKAS hold changed the steering mode. carstate
+      # announces it as 1, 2 or 3 altButton2 events (Auto, LKAS only, SPAS only).
+      announced = sum(1 for be in CS.buttonEvents if be.type == ButtonType.altButton2)
+      if announced:
+        events.add({1: EventName.hgSteeringAuto, 2: EventName.hgSteeringLkas}.get(announced, EventName.hgSteeringSpas))
 
     elif self.CP.brand == 'ford':
       events = self.create_common_events(CS, CS_prev, extra_gears=[GearShifter.low, GearShifter.manumatic])

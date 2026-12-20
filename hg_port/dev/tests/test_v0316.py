@@ -289,6 +289,7 @@ def test_firmware_lkas_press_in_low_speed_standby_disarms(hardware_forward):  # 
     assert n.tx(0, False, driver=300)
   assert n.allowed and n.mdps()[0] == 20
   n.rx(button=True, driver=300)
+  n.rx(driver=300)  # 0.4.1: on release
   assert not n.allowed
   n.tx(0, False, driver=300)
   assert n.mdps() == (20, 40)                                          # 0.3.17: disarmed, last request off: real speed

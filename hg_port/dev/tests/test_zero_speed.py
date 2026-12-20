@@ -175,6 +175,8 @@ def test_actual_hg_events_branch_allows_stationary_brake_only_for_lateral_profil
   self=SimpleNamespace(CP=SimpleNamespace(openpilotLongitudinalControl=longitudinal,
         steerAtStandstill=standstill_capability,minEnableSpeed=0,minSteerSpeed=0),
         create_common_events=lambda *a,**kw:SimpleNamespace(remove=events.discard,add=events.add))
-  scope={'self':self,'CS':SimpleNamespace(vEgo=0),'CS_prev':None,'EventName':event_names}
+  # 0.4.1: the branch also reads CS.buttonEvents (mode announcement); none here.
+  scope={'self':self,'CS':SimpleNamespace(vEgo=0,buttonEvents=[]),'CS_prev':None,'EventName':event_names,
+         'ButtonType':SimpleNamespace(altButton2='altButton2')}
   exec(compile(ast.fix_missing_locations(ast.Module(body=branch.body,type_ignores=[])),'<actual HG events>','exec'),scope)
   assert ('preEnableStandstill' not in events)==removed

@@ -68,15 +68,15 @@ def accepted(rows):
 
 def test_version_settings_and_firmware():
   # The dual image (0.4.0, tests/test_v040.py) carries the v0.3.19 LKAS rules unchanged.
-  assert selection.BUILD_ID in ("HG-LATERAL-BETA-0.3.19", "HG-DUAL-SPAS-LKAS-0.4.0")
+  assert selection.BUILD_ID == "HG-LATERAL-BETA-0.3.19" or selection.BUILD_ID.startswith("HG-DUAL-SPAS-LKAS-0.4.")
   assert (cfg.ANGLE_PAUSE_DEG, cfg.ANGLE_RESUME_DEG) == (85., 83.)
   assert hg_controller.PANDA_ANGLE_WAIT_DEG == 80.
   text = HEADER.read_text()
   assert "#define HG_STANDBY_MIN_ANGLE_RAW 800" in text and "#define HG_ANGLE_PAUSE_HOLD_RAW 600" in text
   # the comma's thresholds sit inside the firmware's: pause at 85 >= 80, resume under 83 >= 60
   assert cfg.ANGLE_PAUSE_DEG >= 80. and cfg.ANGLE_RESUME_DEG >= 60.
-  if selection.BUILD_ID == "HG-DUAL-SPAS-LKAS-0.4.0":
-    return  # image pins: tests/test_v040.py
+  if selection.BUILD_ID.startswith("HG-DUAL-SPAS-LKAS-"):
+    return  # image pins: tests/test_v041.py
   assert 'BUILDER = "HG-BETA384-v0.3.19"' in (ROOT / "panda/SConscript").read_text()
   image = (ROOT / "panda/board/obj/panda.bin.signed").read_bytes()
   assert hashlib.sha256(image).hexdigest() == FW_0319 and b"HG-BETA384-v0.3.19" in image
@@ -300,6 +300,7 @@ def rearm_at(n, angle):
   n.rx()
   assert not n.allowed
   n.rx(button=True, angle_deg=angle)                         # arm with the wheel there
+  n.rx(angle_deg=angle)                                      # 0.4.1: on release
   assert n.allowed
 
 

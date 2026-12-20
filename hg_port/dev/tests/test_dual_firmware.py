@@ -110,6 +110,8 @@ class Dual:
 def armed_lkas(speed=35.):
   d = Dual(speed=speed)
   d.rx(button=True)
+  assert d.tx248(0, False) and not d.allowed      # 0.4.1: the button acts on release
+  d.rx()
   assert d.tx248(0, False) and d.allowed and not d.spas_mode
   return d
 
@@ -118,7 +120,9 @@ def armed_spas(speed=20.):
   d = Dual(speed=speed)
   d.to_spas_idle()
   d.rx(button=True)
-  assert d.tx390(2) and d.allowed and d.spas_mode
+  assert d.tx390(2) and not d.allowed             # 0.4.1: the button acts on release
+  d.rx()
+  assert d.allowed and d.spas_mode
   d.rx()
   return d
 
@@ -126,7 +130,7 @@ def armed_spas(speed=20.):
 # --- identity and protocol selection ------------------------------------------
 def test_dual_identity():
   assert "#define HG_ZERO_SPEED_PARAM 0x5180U" in FW
-  assert 'BUILDER = "HG-DUAL-SPAS-LKAS-v0.4.0"' in (ROOT / "panda/SConscript").read_text()
+  assert 'BUILDER = "HG-DUAL-SPAS-LKAS-v0.4.' in (ROOT / "panda/SConscript").read_text()
 
 
 @pytest.mark.parametrize("param", [0x3180, 0x4007, 384])
@@ -187,22 +191,28 @@ def test_spas_arming_needs_the_mdps_resting_500_ms():
   for _ in range(5):
     assert d.tick390(2)
   d.rx(button=True)
-  assert d.tx390(2) and not d.allowed             # 120 ms of feedback: refused
+  assert d.tx390(2)
   d.rx()
+  assert not d.allowed                            # 180 ms of feedback: refused
   for _ in range(30):
     assert d.tick390(2)
   d.rx(button=True)
-  assert d.tx390(2) and d.allowed
+  assert d.tx390(2)
+  d.rx()
+  assert d.allowed
 
 
 def test_lkas_arming_refused_while_toi_unavailable():
   d = Dual()
   d.toi = True
   d.rx(button=True)
+  assert d.tx248(0, False)
+  d.rx()
   assert d.tx248(0, False) and not d.allowed
   d.toi = False
-  d.rx(button=False)
   d.rx(button=True)
+  assert d.tx248(0, False)
+  d.rx()
   assert d.tx248(0, False) and d.allowed
 
 
@@ -403,6 +413,8 @@ def test_speed_copy_follows_the_protocol(hardware_forward_idle):  # noqa: F811
   d = Dual(hardware_forward_idle, speed=30.)
   assert ems_to_mdps(d.s, 30) == 30                       # not armed: real speed
   d.rx(button=True)
+  assert d.tx248(0, False)
+  d.rx()
   assert d.tx248(0, False) and d.allowed
   assert ems_to_mdps(d.s, 30) == 51 and clu_to_mdps(d.s, 30) == 102   # LKAS armed: 51
   d = Dual(hardware_forward_idle, speed=30.)
@@ -410,8 +422,9 @@ def test_speed_copy_follows_the_protocol(hardware_forward_idle):  # noqa: F811
   d.to_spas_idle()
   assert ems_to_mdps(d.s, 30) == 30
   d.rx(button=True)
-  assert d.tx390(2) and d.allowed
+  assert d.tx390(2)
   d.rx()
+  assert d.allowed
   assert ems_to_mdps(d.s, 30) == 1 and clu_to_mdps(d.s, 30) == 2      # SPAS armed: 1 km/h
 
 
@@ -435,9 +448,12 @@ def test_arming_needs_both_mdps_feedbacks(missing):
   for _ in range(46):                                       # 920 ms without it, 0x390 still sent
     d.tick390(2, **drop)
   d.rx(button=True, **drop)
-  assert d.tx390(2) and not d.allowed
+  assert d.tx390(2)
   d.rx(**drop)
+  assert not d.allowed
   for _ in range(3):
     assert d.tick390(2)
   d.rx(button=True)
-  assert d.tx390(2) and d.allowed                           # back: the next press arms
+  assert d.tx390(2)
+  d.rx()
+  assert d.allowed                                          # back: the next press arms

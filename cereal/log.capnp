@@ -130,6 +130,10 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     userBookmark @95;
     excessiveActuation @96;
     audioFeedback @97;
+    # Azera HG dual port (0.4.1): steering mode chosen with a 5 s LKAS hold.
+    hgSteeringAuto @98;
+    hgSteeringLkas @99;
+    hgSteeringSpas @100;
 
     soundsUnavailableDEPRECATED @47;
   }

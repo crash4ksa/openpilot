@@ -1,0 +1,17 @@
+Mutation checks, v0.4.1 (Dec 20, 2026): LKAS button on release, 5 s mode hold, screen message, feedback wake
+
+Each line: one deliberate break, applied alone (each variant compiles), then tests/test_v041.py,
+tests/test_dual_firmware.py, tests/test_dual_host.py and tests/test_v040.py run with -x and with the two
+static constant checks deselected, so that a behaviour test has to catch it. F = Panda firmware, H = comma side.
+
+CAUGHT  F10 any hold engages (no tap limit)  tests/test_v041.py::test_firmware_engages_only_on_a_tap_release[6-False]
+CAUGHT  F11 a 5 s hold still disengages  tests/test_v041.py::test_firmware_disengages_on_release_unless_held_5s[25-True]
+CAUGHT  F12 a button held at start acts on release  tests/test_v041.py::test_firmware_ignores_a_button_held_at_start - ass...
+CAUGHT  H9 host tap limit differs from the Panda  tests/test_v041.py::test_host_and_panda_agree_on_every_press_length - ...
+CAUGHT  H10 host hold differs from the Panda  tests/test_v041.py::test_engaged_hold_length_agrees_with_the_panda[25-True]
+CAUGHT  H11 mode order changed  tests/test_v041.py::test_hold_cycles_auto_lkas_spas_and_starts_in_auto
+CAUGHT  H12 manual switch to LKAS outside the Panda band  tests/test_v041.py::test_lkas_only_while_engaged_switches_at_the_next_straight_inside_the_band
+CAUGHT  H13 no per-drive feedback wake  tests/test_v041.py::test_host_and_panda_agree_on_every_press_length - ...
+CAUGHT  H14 screen message mapping swapped  tests/test_v041.py::test_car_specific_turns_the_announcement_into_the_message
+CAUGHT  H15 announcement count wrong  tests/test_v041.py::test_carstate_announces_the_mode_once - assert [3,...
+CAUGHT  H16 hold also toggles engagement  tests/test_v041.py::test_host_and_panda_agree_on_every_press_length - ...

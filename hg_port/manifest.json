@@ -1,6 +1,6 @@
 {
-  "version": "0.4.0",
-  "build_id": "HG-DUAL-SPAS-LKAS-0.4.0",
+  "version": "0.4.1",
+  "build_id": "HG-DUAL-SPAS-LKAS-0.4.1",
   "base_repository": "sunnypilot/sunnypilot",
   "base_commit": "1f7233cb983f3c13fdbba47a86f8fbc796ad9211",
   "source_master_commit": "737a6c4236e843034680c951005b38d15815363f",
@@ -139,6 +139,12 @@
   },
   "files": [
     {
+      "path": "cereal/log.capnp",
+      "before_sha256": "2022c8c95bfdc375150bc141035f3f78d3d9434313a8218eaf23ab3f91afa054",
+      "after_sha256": "4bd6df56b58d7283237cc82236ec254152812dd61ca99383c64298e06abc491f",
+      "mode": 420
+    },
+    {
       "path": "opendbc_repo/opendbc/car/car.capnp",
       "before_sha256": "a11c4f93e2cb579e4e4a132485919e1733730474f799da773e878b04f37c27bc",
       "after_sha256": "44e1e39078f77499c9dfaae08d7bfbc0ab4c7982779c1952ba2d0fa33ba78f87",
@@ -171,19 +177,19 @@
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/carstate.py",
       "before_sha256": null,
-      "after_sha256": "06a24c3a3037bbc93d161b10d682a9eeee08ccc05f09c7dccc881e5dd92d6973",
+      "after_sha256": "bfad0cc657cd2a31c483db07e8f21e8098a2776ddc9e723c5640c8fec838bcca",
       "mode": 420
     },
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/dual_config.py",
       "before_sha256": null,
-      "after_sha256": "166a430dd4ba054e1f0982424560ad6e713fe5513bfed1f8d9934788ae691d3c",
+      "after_sha256": "05e930a3c835768c91e71c11ef35981fcf8bc982d7c135192c27383322acfe12",
       "mode": 420
     },
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/dual_controller.py",
       "before_sha256": null,
-      "after_sha256": "ca3eb19f4588c7ec95076f37afe478d78c2a25b194a07890aed697146da42bdb",
+      "after_sha256": "4f749861bfd9aba33d0817cc6a85f0ee85fee2f5e2c6becb75b121f0de411bf7",
       "mode": 420
     },
     {
@@ -219,7 +225,7 @@
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/selection.py",
       "before_sha256": null,
-      "after_sha256": "5b5eb25c9de2b0bd3cecbd43e6372ed9b9e031796cab55bbbeb6eae6685bdb40",
+      "after_sha256": "7266ec9fce30557cbd6bf0fdf39b60cbeb2f06f2d1e18064c27c01d788347e5f",
       "mode": 420
     },
     {
@@ -261,7 +267,7 @@
     {
       "path": "opendbc_repo/opendbc/safety/modes/hyundai_hg.h",
       "before_sha256": null,
-      "after_sha256": "a581a255a020c9ef5879b51d01eb45b334b4ef2e915da5767169d157b9ddc6c1",
+      "after_sha256": "454cf9b3ffda67438d7d42f069c76e0e12fda59fefad5ffe1f937dec35d6a659",
       "mode": 420
     },
     {
@@ -279,13 +285,13 @@
     {
       "path": "panda/board/obj/panda.bin.signed",
       "before_sha256": "97abc90070bf600e688d8524cefb59d6cbdb9e4847a05e43e7f052b2875bb5e9",
-      "after_sha256": "fe7e5bef1ce3d4a3c21d172492171bf7ba59c7ef95647c9ff453a2c5ca819542",
+      "after_sha256": "d7c9885020ecb50a29d27adf07f186fb251f5e74f5ca75168416669d988500c8",
       "mode": 420
     },
     {
       "path": "selfdrive/car/car_specific.py",
       "before_sha256": "da5579f6e24720062e473a9abea4b52f7b62cea87c8136430b5be1aab9f5e3ed",
-      "after_sha256": "c897e135f810d05f7feee906d62d8437b0a2637ad2186ee82e07f7e9f11664e7",
+      "after_sha256": "9c098ffe6667959a69f8507adcf6f3ce2192f7fd640f17a421fa85a66033f761",
       "mode": 420
     },
     {
@@ -304,6 +310,12 @@
       "path": "selfdrive/controls/lib/latcontrol_hg.py",
       "before_sha256": null,
       "after_sha256": "073eb4f3ac954c459576d4ebf758560c238a66fb32f27743f199873771e9ce61",
+      "mode": 420
+    },
+    {
+      "path": "selfdrive/selfdrived/events.py",
+      "before_sha256": "50fd121dc7eda1d231638ccf92cbd0a8b1e3051bb2d357c3fba60dc25877a160",
+      "after_sha256": "8bc19f48041de1ee16a83074a54b1589fddd0b724fbcda409eff69211c83ebbc",
       "mode": 420
     },
     {
@@ -338,11 +350,11 @@
     }
   ],
   "firmware": {
-    "sha256": "fe7e5bef1ce3d4a3c21d172492171bf7ba59c7ef95647c9ff453a2c5ca819542",
-    "bytes": 77072,
+    "sha256": "d7c9885020ecb50a29d27adf07f186fb251f5e74f5ca75168416669d988500c8",
+    "bytes": 77144,
     "debug_rsa_n": "0xbde3c967468e31e3845ded8f1b40030be1a2830b85d1c7de7c7c757c2baf856c268fd59e36536917d32ca06a4d0b8e80eeb6980e6e6187640f88cf71de503e951a3affb5e376e2f3e4f80f79711b23b7cae098643de8736368d82347e825d45f57c458a63338abf365e99757a44ee7893576bb89ae47547d6715d8a4b0e28719",
     "debug_rsa_e": 65537,
-    "version": "HG-DUAL-SPAS-LKAS-v0.4.0-unknown-DEBUG"
+    "version": "HG-DUAL-SPAS-LKAS-v0.4.1-unknown-DEBUG"
   },
   "road_ready_claim": false,
   "physical_vehicle_validation": false,
@@ -371,6 +383,15 @@
       "lkas": "51 km/h floor",
       "not_armed": "real"
     },
-    "feedback": "0x250 after 0x248, 0x392 after 0x390 (owner's bench test); both required, Panda lag limit 1 s"
+    "feedback": "0x250 after 0x248, 0x392 after 0x390 (owner's bench test); both required, Panda lag limit 1 s",
+    "lkas_button": {
+      "acts_on": "release",
+      "tap_frames_5hz": 5,
+      "hold_frames_5hz": 25,
+      "tap_when_not_engaged": "engage",
+      "release_under_hold_when_engaged": "disengage",
+      "hold": "next mode: auto -> lkas -> spas (comma only; Auto at each start)"
+    },
+    "feedback_wake": "not engaged: each protocol's idle frames for 1 s once per drive when its feedback is missing"
   }
 }

@@ -127,10 +127,19 @@ def test_native_acceptance_matches_v037_outside_changed_ems_and_speed_cases(tmp_
   rng = random.Random(27)
   now, tx_count = 1_000_000, 0
   for i in range(700):
-    now += rng.choice([8000, 10000, 10000, 11000, 110000])
+    # 0.4.1: the LKAS button acts on release (one frame after the press). The
+    # press frame itself differs on purpose: no TX and no comparison there.
+    press = i % 30 == 5
+    step = rng.choice([8000, 10000, 10000, 11000, 110000])
+    now += 10000 if i % 30 in (5, 6, 7) else step  # no 110 ms gap between press and release
     # Compare outside the intentionally changed 0..50 km/h region.
-    inputs = synthetic_inputs(i, speed_kph=rng.choice([60, 60, 60, 161]),  # 0.3.15: 90-160 km/h allowed
-                              button=(i%30 == 5), driver=rng.choice([0, 0, 30]),
+    speed = rng.choice([60, 60, 60, 161])
+    if i % 30 == 5:
+      press_speed = speed
+    elif i % 30 == 6:
+      speed = press_speed  # the release frame decides with the press frame's conditions
+    inputs = synthetic_inputs(i, speed_kph=speed,  # 0.3.15: 90-160 km/h allowed
+                              button=press, driver=rng.choice([0, 0, 30]),
                               brake=False,camera=True)
     for s in (new, old): s.lib.set_timer(now)
     for frame in inputs:
@@ -139,7 +148,9 @@ def test_native_acceptance_matches_v037_outside_changed_ems_and_speed_cases(tmp_
                  bool(new.lib.safety_rx_hook(new.packet(frame.address, frame.dat, frame.src)))]
       assert results[0] == results[1]
       # New EMS monitoring may cancel earlier within the same RX batch.
-      assert not new.lib.get_controls_allowed() or old.lib.get_controls_allowed()
+      assert i % 30 in (5, 6) or not new.lib.get_controls_allowed() or old.lib.get_controls_allowed()
+    if press:
+      continue
     assert old.lib.get_controls_allowed() == new.lib.get_controls_allowed()
     active = rng.choice([False, False, True])
     torque = rng.choice([0, 1, -1, 4, 384]) if active else 0

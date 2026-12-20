@@ -57,6 +57,15 @@ static uint32_t hg_hud_start;
 
 static bool hg_armed;
 static bool hg_button_down;
+// 0.4.1: the LKAS button acts on release. 0x050 arrives at 5 Hz; the host
+// counts the same frames (dual_controller.py), so both decide alike:
+//   released after at most HG_TAP_FRAMES down frames (about 1 s): engage;
+//   engaged, released before HG_HOLD_FRAMES (about 5 s): disengage;
+//   held HG_HOLD_FRAMES or more: neither (the host switches its steering mode).
+#define HG_TAP_FRAMES 5U
+#define HG_HOLD_FRAMES 25U
+static bool hg_button_press_seen;  // a press edge was seen (held at start: never)
+static uint32_t hg_button_frames;  // 0x050 frames with the button down, this press
 static bool hg_brake_abs;
 static bool hg_brake_engine;
 static bool hg_drive;
@@ -798,15 +807,30 @@ static void hg_rx(const CANPacket_t *msg) {
       hg_body_ok = !GET_BIT(msg, 6U) && !GET_BIT(msg, 16U);
     } else if (msg->addr == 0x050U) {
       const bool down = GET_BIT(msg, 28U);
-      if (down && !hg_button_down) {
-        // dual: in SPAS mode the MDPS must also rest in 2, 3 or 7 (SPAS 0.4.6.1);
-        // in LKAS mode ToiUnavail must be clear.
-        hg_armed = !hg_armed && hg_ready() && hg_feedback_present(now_rx) &&
-                   (hg_spas_mode ? sp_arm_stable(now_rx) : !hg_toi_unavail);
-        hg_armed_since = now_rx;
-        hg_lkas_arm_wait_us = 500000U;
-        sp_idle_since = now_rx;
-        controls_allowed = hg_armed;
+      if (down) {
+        if (!hg_button_down) {
+          hg_button_press_seen = true;
+          hg_button_frames = 0U;
+        }
+        hg_button_frames = MIN(hg_button_frames + 1U, 255U);
+      } else if (hg_button_down && hg_button_press_seen) {
+        hg_button_press_seen = false;
+        if (hg_armed) {
+          if (hg_button_frames < HG_HOLD_FRAMES) {
+            hg_disarm();
+          }
+        } else if (hg_button_frames <= HG_TAP_FRAMES) {
+          // dual: in SPAS mode the MDPS must also rest in 2, 3 or 7 (SPAS 0.4.6.1);
+          // in LKAS mode ToiUnavail must be clear.
+          hg_armed = hg_ready() && hg_feedback_present(now_rx) &&
+                     (hg_spas_mode ? sp_arm_stable(now_rx) : !hg_toi_unavail);
+          hg_armed_since = now_rx;
+          hg_lkas_arm_wait_us = 500000U;
+          sp_idle_since = now_rx;
+          controls_allowed = hg_armed;
+        } else {
+        }
+      } else {
       }
       hg_button_down = down;
     } else {
@@ -1023,6 +1047,8 @@ static safety_config hg_init(uint16_t param) {
   hg_hud_start = microsecond_timer_get();
   hg_disarm();
   hg_button_down = true;
+  hg_button_press_seen = false;
+  hg_button_frames = 0U;
   hg_brake_abs = true;
   hg_brake_engine = true;
   hg_drive = false;

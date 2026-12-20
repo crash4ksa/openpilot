@@ -1,4 +1,4 @@
-# Installing the Azera HG port (dual SPAS + LKAS, v0.4.0)
+# Installing the Azera HG port (dual SPAS + LKAS, v0.4.1)
 
 This branch, `azera-hg-spas-lkas`, steers with SPAS from standstill to 45 km/h and with LKAS from 46 to 160 km/h ([README §9](README.md#9-dual-spas--lkas-v040)). The LKAS-only port stays on `azera-hg-lateral-beta`. To change from one to the other, install again with the other link (or `git clone -b` the other branch). pandad flashes the matching Panda firmware on the next start.
 
@@ -76,17 +76,18 @@ An install by link or by git follows the `azera-hg-spas-lkas` branch, like any o
 python3 /data/openpilot/hg_port/tools/hg_settings.py
 ```
 
-This is read-only. It compares every setting, the 33 installed files and the Panda firmware with the expected v0.4.0 values, including the SPAS/LKAS switch speeds. With the ignition on, it also shows what openpilot actually loaded. The last line should read `RESULT: everything matches the expected v0.4.0 settings.`
+This is read-only. It compares every setting, the 35 installed files and the Panda firmware with the expected v0.4.1 values, including the SPAS/LKAS switch speeds and the button rule. With the ignition on, it also shows what openpilot actually loaded. The last line should read `RESULT: everything matches the expected v0.4.1 settings.`
 
 ## Driving
 
-1. Shift to D, check that the door is closed and the seatbelt latched, then press the car's **LKAS button**. The cluster shows the HG status (`0x3A0`), and sunnypilot engages. Cruise control is not needed. Right after starting the car, give it a second or two: each drive begins with 1 s on the LKAS interface so the MDPS reports both its LKAS and its SPAS status, and the button does nothing until both are there.
+1. Shift to D, check that the door is closed and the seatbelt latched, then **tap the LKAS button** (press and let go). It engages when you let go. The cluster shows the HG status (`0x3A0`), and sunnypilot engages. Cruise control is not needed. Right after starting the car, give it a second or two: each drive begins with 1 s on the LKAS interface so the MDPS reports both its LKAS and its SPAS status, and the button does nothing until both are there.
 2. **Below 46 km/h SPAS steers** (it sets the wheel angle). Turning the wheel yourself pauses it; it resumes about 0.4 s after you let go, once the wheel is still.
 3. **From 46 km/h LKAS steers** (torque). Turning the wheel yourself pauses it; it resumes about 0.3 s after you let go, or about 0.5 s below 40 km/h.
 4. The switch happens only with the wheel nearly straight (under 15°), and only when you are not steering yourself. Expect about half a second without assist at each switch. In a curve the current mode keeps steering until the road straightens.
 5. Braking does **not** disengage; this port only steers.
-6. Press LKAS again to disengage.
-7. **v0.4.0 has not been driven yet.** Try it first on an empty road, at low speed, then through 40–50 km/h a few times, with your hands on the wheel. Send a log afterwards ([below](#send-a-log-after-a-drive)).
+6. Tap LKAS again to disengage; it disengages when you let go (any press shorter than 5 s).
+7. **Hold LKAS for 5 seconds** to change mode: *Auto* → *LKAS only* → *SPAS only* → *Auto*. The comma shows *HG steering: …* with a chime. A hold neither engages nor disengages. Engaged, the new mode takes over at the next straight (LKAS only from 42 km/h, SPAS only under 42 km/h), otherwise at the next engagement. Each drive starts in Auto.
+8. **v0.4.x has not been driven yet.** Try it first on an empty road, at low speed, then through 40–50 km/h a few times, with your hands on the wheel. Send a log afterwards ([below](#send-a-log-after-a-drive)).
 
 ## Gain profiles
 

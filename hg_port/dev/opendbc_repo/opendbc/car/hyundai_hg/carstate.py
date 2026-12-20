@@ -9,6 +9,9 @@ from opendbc.car.hyundai_hg.beta_config import BETA_CAR, BRAKE_DISAGREE_S, GEAR_
 from opendbc.car.hyundai_hg.dual_controller import DualController, SPAS
 
 
+# 0.4.1: steering mode -> number of altButton2 events announcing it.
+MODE_ANNOUNCE_EVENTS = {"auto": 1, "lkas": 2, "spas": 3}
+
 # Read-only display threshold. Beta uses the 150-count driver-pause latch.
 DRIVER_PRESSED_DISPLAY_COUNTS = 50
 
@@ -138,6 +141,16 @@ class CarState(CarStateBase):
         event.pressed = True
         ret.buttonEvents = list(ret.buttonEvents) + [event]
       self.previous_armed = self.hg.armed
+      # 0.4.1: a 5 s LKAS hold changed the steering mode. Announced to
+      # selfdrived (car_specific.py: the on-screen message) as 1, 2 or 3
+      # altButton2 events for Auto, LKAS only, SPAS only; nothing else uses it.
+      if self.hg.preference_announce is not None:
+        count = MODE_ANNOUNCE_EVENTS[self.hg.preference_announce]
+        event = structs.CarState.ButtonEvent()
+        event.type = structs.CarState.ButtonEvent.Type.altButton2
+        event.pressed = True
+        ret.buttonEvents = list(ret.buttonEvents) + [event] * count
+        self.hg.preference_announce = None
     return ret, ret_sp
 
   def update_button_enable(self, buttonEvents):

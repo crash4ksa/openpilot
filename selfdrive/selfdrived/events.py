@@ -843,6 +843,31 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
   EventName.audioFeedback: {
     ET.PERMANENT: audio_feedback_alert,
   },
+
+  # Azera HG dual port (0.4.1): a 5 s LKAS hold switched the steering mode.
+  EventName.hgSteeringAuto: {
+    ET.PERMANENT: Alert(
+      "HG steering: Auto",
+      "SPAS under 46 km/h, LKAS above",
+      AlertStatus.normal, AlertSize.mid,
+      Priority.LOW, VisualAlert.none, AudibleAlert.prompt, 2.5),
+  },
+
+  EventName.hgSteeringLkas: {
+    ET.PERMANENT: Alert(
+      "HG steering: LKAS only",
+      "Torque steering at every speed",
+      AlertStatus.normal, AlertSize.mid,
+      Priority.LOW, VisualAlert.none, AudibleAlert.prompt, 2.5),
+  },
+
+  EventName.hgSteeringSpas: {
+    ET.PERMANENT: Alert(
+      "HG steering: SPAS only",
+      "Angle steering at every speed",
+      AlertStatus.normal, AlertSize.mid,
+      Priority.LOW, VisualAlert.none, AudibleAlert.prompt, 2.5),
+  },
 }
 
 

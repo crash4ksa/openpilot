@@ -80,8 +80,11 @@ def test_real_cancel_during_driver_pause_never_auto_resumes(condition):
   arm(s)
   tick(s, 10, driver=150)
   row = tick(s, 11, driver=150, **condition)
+  if 'button' in condition:
+    # 0.4.1: the LKAS button acts on release, one frame after the press
+    row = tick(s, 12, driver=150)
   assert not row['controller']['armed'] and row['controller']['applied_counts'] == 0
-  for i in range(12, 80):
+  for i in range(13, 80):
     row = tick(s, i)
     assert not row['controller']['armed'] and not row['c_controls_allowed']
   all_accepted([row])

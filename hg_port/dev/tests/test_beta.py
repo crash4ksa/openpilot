@@ -42,7 +42,9 @@ def test_pid_integrator_clears_on_cancel(stack):
   for i in range(10, 80):
     stack.tick(synthetic_inputs(i), 1_000_000_000 + i * 10_000_000, desired_curvature=-0.0004)
   assert stack.lateral.pid.i != 0
-  row = tick(stack, 80, button=True)
+  # 0.4.1: the LKAS button acts on release, one frame after the press
+  tick(stack, 80, button=True)
+  row = tick(stack, 81)
   assert row["controller"]["applied_counts"] == 0
   assert stack.lateral.pid.i == 0
   assert not row["c_controls_allowed"]
@@ -74,7 +76,9 @@ def test_remains_armed_at_zero_and_upper_limit_requires_fresh_press(stack):
   assert not tick(stack, 11, speed_kph=161)["c_controls_allowed"]  # 0.3.15: 160 km/h
   for i in range(12, 15):
     assert not tick(stack, i)["c_controls_allowed"]
-  assert tick(stack, 15, button=True)["c_controls_allowed"]
+  # 0.4.1: the LKAS button acts on release, one frame after the press
+  tick(stack, 15, button=True)
+  assert tick(stack, 16)["c_controls_allowed"]
 
 def test_control_and_sensor_loss_cancel(stack):
   arm(stack)
@@ -164,7 +168,9 @@ def test_held_lkas_at_start_does_not_engage(stack):
   for i in range(10):
     assert not tick(stack, i, button=True)["c_controls_allowed"]
   assert not tick(stack, 10, button=False)["c_controls_allowed"]
-  assert tick(stack, 11, button=True)["c_controls_allowed"]
+  assert not tick(stack, 11, button=True)["c_controls_allowed"]
+  # 0.4.1: the LKAS button acts on release, one frame after the press
+  assert tick(stack, 12)["c_controls_allowed"]
 
 def test_live_selection_on_by_default_and_intercepted_buses(monkeypatch, tmp_path):
   import json

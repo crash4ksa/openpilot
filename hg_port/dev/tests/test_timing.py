@@ -162,7 +162,8 @@ def test_rejected_echo_stops_host_before_mdps_fault_and_requires_new_press():
     assert not row["controller"]["armed"]
     assert not row["controller"]["request_active"]
     assert all(f["c_safety_accepted"] for f in row["frames"])
-  assert tick(stack, 20, button=True)["controller"]["armed"]
+  tick(stack, 20, button=True)
+  assert tick(stack, 21)["controller"]["armed"]  # 0.4.1: on release
 
 
 @pytest.mark.parametrize("src,addr", [(128, 0x248), (130, 0x248), (192, 0x250)])

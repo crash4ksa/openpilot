@@ -1,6 +1,16 @@
 # Version history
 
-Full notes for v0.3.12 to v0.4.0 are in [release-notes/](release-notes/). Earlier versions are described in the `README*.md` and `VALIDATION*.md` files in [dev/](dev/).
+Full notes for v0.3.12 to v0.4.1 are in [release-notes/](release-notes/). Earlier versions are described in the `README*.md` and `VALIDATION*.md` files in [dev/](dev/).
+
+## v0.4.1 (Dec 20, 2026): LKAS button on release, 5 s hold changes mode
+
+- **The LKAS button acts when you let go.** A tap (within about 1 s) engages. Engaged, any press shorter than 5 s disengages, on release. The comma and the Panda count the same 5 Hz button frames.
+- **Hold LKAS 5 s to change mode:** Auto → LKAS only → SPAS only → Auto. The comma screen shows *HG steering: …* with a chime. A hold neither engages nor disengages. Every drive starts in Auto.
+- Engaged, a new mode takes over at the next straight inside the Panda's band (LKAS only from 42 km/h, SPAS only under 42 km/h), otherwise at the next engagement.
+- **Feedback wake:** not engaged, a missing `0x250` or `0x392` is woken with its protocol's idle frames for 1 s, once per drive. A drive that starts above 46 km/h can now engage.
+- **New Panda firmware** `HG-DUAL-SPAS-LKAS-v0.4.1` (sha256 `d7c98850…d988500c8`). Only the button rule changed.
+- New files: `cereal/log.capnp` (three alert names, appended) and `selfdrive/selfdrived/events.py` (their messages).
+- **Tests:** 885 (30 new). 11 deliberately broken versions (three firmware, eight comma) were each caught by a behaviour test. Not driven yet.
 
 ## v0.4.0 (Dec 20, 2026): dual SPAS + LKAS, branch `azera-hg-spas-lkas`
 

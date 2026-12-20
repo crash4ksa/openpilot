@@ -122,7 +122,7 @@ def test_arming_below_55_shows_51_then_requests_after_the_settle(fwd_stack, spee
   rec = run(s, [dict(speed_kph=speed, button=press(k)) for k in range(90)])
   check_rules(rec)
   armed_at = next(k for k, r in enumerate(rec) if r["allowed"])
-  assert armed_at == 5
+  assert armed_at == 6  # 0.4.1: pressed at 5, engaged on the release at 6
   assert all(r["ems"] == int(speed) for r in rec[:armed_at])           # not engaged: real speed
   assert all(r["ems"] == max(51, int(speed)) and r["clu"] == max(102, 2 * speed) for r in rec[armed_at:])
   first = next(k for k, r in enumerate(rec) if r["request"])
@@ -151,7 +151,7 @@ def test_lkas_press_while_steering_returns_real_speed_after_the_request_is_off(f
           [dict(speed_kph=speed, button=press(k, 0)) for k in range(60)])
   rec = run(s, plan)
   check_rules(rec)
-  off = 100
+  off = 101  # 0.4.1: pressed at 100 (still steering), disengaged on the release at 101
   assert rec[off - 1]["request"] and rec[off - 1]["allowed"]
   assert not rec[off]["allowed"]
   real = next(k for k in range(off, len(rec)) if rec[k]["ems"] == int(speed))
@@ -164,6 +164,7 @@ def test_firmware_keeps_51_after_a_disarm_until_a_request_off_frame(hardware_for
   assert n.mdps() == (51, 102)                                         # armed, before any request
   n.steer(100)
   n.rx(button=True)
+  n.rx()                                                               # 0.4.1: on release
   assert not n.allowed
   assert n.mdps() == (51, 102)                                         # last request on: 51 kept
   assert not n.tx(-18, True)                                           # torque after the disarm: rejected

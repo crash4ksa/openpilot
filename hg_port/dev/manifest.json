@@ -53,7 +53,7 @@
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/carstate.py",
       "before_sha256": "c95bfd5542af68ea49e57dacef8db091fceb663f29f67437ba41aa54f88bbd93",
-      "after_sha256": "06a24c3a3037bbc93d161b10d682a9eeee08ccc05f09c7dccc881e5dd92d6973"
+      "after_sha256": "bfad0cc657cd2a31c483db07e8f21e8098a2776ddc9e723c5640c8fec838bcca"
     },
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/fingerprint.py",
@@ -73,7 +73,7 @@
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/selection.py",
       "before_sha256": null,
-      "after_sha256": "5b5eb25c9de2b0bd3cecbd43e6372ed9b9e031796cab55bbbeb6eae6685bdb40"
+      "after_sha256": "7266ec9fce30557cbd6bf0fdf39b60cbeb2f06f2d1e18064c27c01d788347e5f"
     },
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/values.py",
@@ -88,7 +88,7 @@
     {
       "path": "opendbc_repo/opendbc/safety/modes/hyundai_hg.h",
       "before_sha256": "4516cd5bf3f7423755f8ee343d2f6fe7c951330cfed781d090f43b7a6b7bc268",
-      "after_sha256": "a581a255a020c9ef5879b51d01eb45b334b4ef2e915da5767169d157b9ddc6c1"
+      "after_sha256": "454cf9b3ffda67438d7d42f069c76e0e12fda59fefad5ffe1f937dec35d6a659"
     },
     {
       "path": "opendbc_repo/opendbc/safety/safety.h",
@@ -98,12 +98,12 @@
     {
       "path": "panda/board/obj/panda.bin.signed",
       "before_sha256": "f73f4a4ed0d9b26a5d9f5b88b49fe45febc14a980f84279a976f1e68af3dd9e4",
-      "after_sha256": "fe7e5bef1ce3d4a3c21d172492171bf7ba59c7ef95647c9ff453a2c5ca819542"
+      "after_sha256": "d7c9885020ecb50a29d27adf07f186fb251f5e74f5ca75168416669d988500c8"
     },
     {
       "path": "selfdrive/car/car_specific.py",
       "before_sha256": "2410ea3097e94686ba5009dfbe00388185244c51e4e4e1a88ccd25630ae16181",
-      "after_sha256": "c897e135f810d05f7feee906d62d8437b0a2637ad2186ee82e07f7e9f11664e7"
+      "after_sha256": "9c098ffe6667959a69f8507adcf6f3ce2192f7fd640f17a421fa85a66033f761"
     },
     {
       "path": "selfdrive/car/card.py",
@@ -167,11 +167,11 @@
     "selfdrive/controls/lib/latcontrol.py": "89aed3bd9e8bf3a3180ddc5156f4fb7c2fb94ddb419d73d1b36c8556ca208181"
   },
   "firmware": {
-    "sha256": "fe7e5bef1ce3d4a3c21d172492171bf7ba59c7ef95647c9ff453a2c5ca819542",
-    "bytes": 77072,
+    "sha256": "d7c9885020ecb50a29d27adf07f186fb251f5e74f5ca75168416669d988500c8",
+    "bytes": 77144,
     "debug_rsa_n": "0xbde3c967468e31e3845ded8f1b40030be1a2830b85d1c7de7c7c757c2baf856c268fd59e36536917d32ca06a4d0b8e80eeb6980e6e6187640f88cf71de503e951a3affb5e376e2f3e4f80f79711b23b7cae098643de8736368d82347e825d45f57c458a63338abf365e99757a44ee7893576bb89ae47547d6715d8a4b0e28719",
     "debug_rsa_e": 65537,
-    "version": "HG-DUAL-SPAS-LKAS-v0.4.0-unknown-DEBUG"
+    "version": "HG-DUAL-SPAS-LKAS-v0.4.1-unknown-DEBUG"
   },
   "limits": {
     "max_torque_counts": 384,

@@ -4,14 +4,14 @@ Everything needed to change the port, test it and build the Panda firmware is in
 
 ## Layout
 
-The checkout root holds the **runtime**: sunnypilot `1f7233c` with the port's 33 files (listed with hashes in [manifest.json](manifest.json)). [`dev/`](dev/) holds the **development tree** they come from, with the tests:
+The checkout root holds the **runtime**: sunnypilot `1f7233c` with the port's 35 files (listed with hashes in [manifest.json](manifest.json)). [`dev/`](dev/) holds the **development tree** they come from, with the tests:
 
 | Path in `hg_port/dev/` | What it is |
 |---|---|
 | `opendbc_repo/` | opendbc as in the base, with the HG car port, DBC and safety mode. Source of every `opendbc_repo/...` runtime file. |
 | `host/` | The changed sunnypilot files (`selfdrive/`, `sunnypilot/`, `system/`). Source of those runtime files. |
 | `panda/` | Panda source (sunnypilot panda `7eab6fd` + HG board changes). `panda/board/obj/panda.bin.signed` is the image that ships. |
-| `tests/` | 855 tests (pytest). The dual port's own: `test_dual_firmware.py`, `test_dual_host.py`, `test_v040.py`. |
+| `tests/` | 885 tests (pytest). The dual port's own: `test_dual_firmware.py`, `test_dual_host.py`, `test_v040.py`, `test_v041.py` (button, modes, screen message), `test_v041_image.py`. |
 | `payload/`, `manifest.json` | The copies and hashes the tests compare with the sources (kept in sync by `sync_to_root.py`). |
 | `previous_payload/`, `upstream_host/`, `upstream_panda/`, `reference/`, `release_host/` | Earlier and upstream versions the tests compare against. |
 | `bench_stack.py` | The host stack on the bench: car inputs, PID, controller and a native build of the Panda safety mode, frame by frame. |
@@ -31,7 +31,7 @@ cd hg_port/dev
 PYTHONPATH=opendbc_repo:. python3 -m pytest -q
 ```
 
-Expect `855 passed` in about 3 minutes. `dev/pytest.ini` keeps pytest inside `dev/`, because the repository root's `conftest.py` needs libraries that are only built on the device.
+Expect `885 passed` in about 3 minutes. `dev/pytest.ini` keeps pytest inside `dev/`, because the repository root's `conftest.py` needs libraries that are only built on the device.
 
 The tests fall into five groups:
 

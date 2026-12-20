@@ -1,5 +1,5 @@
-"""v0.4.0 (dual SPAS + LKAS): identity, image, and host settings that must sit
-inside the firmware's rules. Behaviour: test_dual_firmware.py, test_dual_host.py."""
+"""v0.4.x (dual SPAS + LKAS): identity, and host settings that must sit inside
+the firmware's rules. The exact image is pinned in test_v041.py. Behaviour: test_dual_firmware.py, test_dual_host.py."""
 import hashlib
 import json
 from pathlib import Path
@@ -13,7 +13,6 @@ sys.path.insert(0, str(ROOT / "opendbc_repo"))
 from opendbc.car.hyundai_hg import beta_config as cfg, dual_config as dcfg, selection, spas_config  # noqa: E402
 from opendbc.car.hyundai_hg import dual_controller, spas_controller  # noqa: E402
 
-FW_040 = "fe7e5bef1ce3d4a3c21d172492171bf7ba59c7ef95647c9ff453a2c5ca819542"
 HEADER = (ROOT / "opendbc_repo/opendbc/safety/modes/hyundai_hg.h").read_text()
 SAFETY = (ROOT / "opendbc_repo/opendbc/safety/safety.h").read_text()
 
@@ -23,16 +22,17 @@ def define(name):
 
 
 def test_identity_image_and_manifests():
-  assert selection.BUILD_ID == "HG-DUAL-SPAS-LKAS-0.4.0" and selection.ENABLED_BY_DEFAULT
+  assert selection.BUILD_ID.startswith("HG-DUAL-SPAS-LKAS-0.4.") and selection.ENABLED_BY_DEFAULT
   assert cfg.SAFETY_PARAM == 0x5180 == 20864 and "#define HG_ZERO_SPEED_PARAM 0x5180U" in HEADER
-  assert 'BUILDER = "HG-DUAL-SPAS-LKAS-v0.4.0"' in (ROOT / "panda/SConscript").read_text()
+  version = selection.BUILD_ID.rsplit("-", 1)[1]
+  assert f'BUILDER = "HG-DUAL-SPAS-LKAS-v{version}"' in (ROOT / "panda/SConscript").read_text()
   image = (ROOT / "panda/board/obj/panda.bin.signed").read_bytes()
-  assert hashlib.sha256(image).hexdigest() == FW_040 and b"HG-DUAL-SPAS-LKAS-v0.4.0" in image
+  assert f"HG-DUAL-SPAS-LKAS-v{version}".encode() in image
   root = json.loads((PORT / "manifest.json").read_text())
-  assert root["version"] == "0.4.0" and root["build_id"] == selection.BUILD_ID
+  assert root["version"] == version and root["build_id"] == selection.BUILD_ID
   assert root["limits"]["safety_param"] == 20864
-  for m in (PORT / "manifest.json", ROOT / "manifest.json"):
-    assert json.loads(m.read_text())["firmware"]["sha256"] == FW_040
+  shas = {json.loads(m.read_text())["firmware"]["sha256"] for m in (PORT / "manifest.json", ROOT / "manifest.json")}
+  assert shas == {hashlib.sha256(image).hexdigest()}
   paths = {e["path"] for e in root["files"]}
   for name in ("dual_config.py", "dual_controller.py", "spas_config.py", "spas_controller.py"):
     assert f"opendbc_repo/opendbc/car/hyundai_hg/{name}" in paths
@@ -82,5 +82,5 @@ def test_spas_rules_match_spas_0461():
 
 def test_settings_tool_expects_this_build():
   text = (PORT / "tools/hg_settings.py").read_text()
-  assert f'FW_040 = "{FW_040}"' in text and f'EXPECTED_BUILD = "{selection.BUILD_ID}"' in text
+  assert f'EXPECTED_BUILD = "{selection.BUILD_ID}"' in text
   assert "hyundaiHgExperimental / 20864" in text

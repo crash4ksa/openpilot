@@ -264,7 +264,8 @@ def _hg_events_at(kph):
   events = set()
   me = NS(CP=NS(openpilotLongitudinalControl=False, steerAtStandstill=True, minEnableSpeed=0, minSteerSpeed=0),
           create_common_events=lambda *a, **kw: NS(remove=events.discard, add=events.add))
-  scope = {'self': me, 'CS': NS(vEgo=kph / 3.6), 'CS_prev': None, 'EventName': NS(**{n: n for n in names})}
+  scope = {'self': me, 'CS': NS(vEgo=kph / 3.6, buttonEvents=[]), 'CS_prev': None,
+           'EventName': NS(**{n: n for n in names}), 'ButtonType': NS(altButton2='altButton2')}  # 0.4.1
   exec(compile(_ast.fix_missing_locations(_ast.Module(body=branch.body, type_ignores=[])), '<HG events>', 'exec'), scope)
   return events
 

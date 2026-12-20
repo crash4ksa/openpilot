@@ -13,16 +13,23 @@ Switching, engaged (Panda rules in hyundai_hg.h, "dual"):
   SPAS -> LKAS  request 7 until the MDPS leaves 3..5, then neutral 0x248 under
                 the 51 km/h floor for 500 ms, then the LKAS request.
 Not engaged, the protocol simply changes with the speed.
+
+0.4.1: the LKAS button acts on release, and a 5 s hold switches the mode:
+Auto (above) -> LKAS only -> SPAS only -> Auto. Engaged, the new mode takes over
+at the next straight inside the Panda's band, otherwise at the next engagement.
 """
 from opendbc.car.hyundai_hg import dual_config as dcfg
 from opendbc.car.hyundai_hg.hg_controller import Controller as LkasController, PANDA_GRACE_US, steering_angle
 from opendbc.car.hyundai_hg.spas_controller import Controller as SpasController
 
 LKAS, SPAS = "lkas", "spas"
+AUTO = "auto"
 SPAS_BELOW_RAW = int(dcfg.SPAS_BELOW_KPH * 32)
 LKAS_FROM_RAW = int(dcfg.LKAS_FROM_KPH * 32)
-# An LKAS -> SPAS release gives up if the car speeds up this far past the
-# switch speed (the Panda's band ends at 45 km/h).
+# Engaged switches stay inside the Panda's band (under 45 km/h to SPAS, from
+# 40 km/h to LKAS). An LKAS -> SPAS release in progress gives up at 44 km/h.
+BAND_TO_SPAS_BELOW_RAW = int(dcfg.BAND_TO_SPAS_BELOW_KPH * 32)
+BAND_TO_LKAS_FROM_RAW = int(dcfg.BAND_TO_LKAS_FROM_KPH * 32)
 RELEASE_SPEED_MARGIN_RAW = 2 * 32
 # No LKAS -> SPAS switch this soon after a driver pause ended: the Panda's
 # standby window (500 ms) would make the cancel a standby frame.
@@ -44,9 +51,19 @@ class DualController:
     self.phase_since = 0
     self.latched = False
     self.button_down = True  # held at start must first be released
+    self.button_press_seen = False
+    self.button_frames = 0
+    self.preference = AUTO  # 0.4.1: Auto, LKAS only or SPAS only; every drive starts in Auto
+    self.preference_changes = 0
+    self.preference_announce = None  # read (and cleared) by carstate for the screen message
     self.reason = "not_armed"
     self.spas_allowed = True  # False: LKAS only (tests of the v0.3.19 behaviour)
     self.wake_since = None  # first 0x248 of this drive
+    # 0.4.1: not engaged, a missing feedback message is woken with its own
+    # protocol's idle frames for WAKE_US, once per drive and protocol, at any
+    # speed (e.g. a drive that starts above 46 km/h never sent 0x390).
+    self.woken = {LKAS: False, SPAS: False}
+    self.wake_target, self.wake_target_since = None, 0
     self.switches = {"lkas_to_spas": 0, "spas_to_lkas": 0, "idle_to_spas": 0, "idle_to_lkas": 0}
     self.handover_aborts = 0
     self.panda_tx_rejections_seen = 0
@@ -116,13 +133,29 @@ class DualController:
     self.spas.feed(address, data, bus, now_us)
     if bus == 0 and address == 0x050 and len(data) == 4:
       down = bool(data[3] & 16)
-      if down and not self.button_down:
+      if down:
+        if not self.button_down:
+          self.button_press_seen, self.button_frames = True, 0
+        self.button_frames = min(self.button_frames + 1, 255)
+        if self.button_press_seen and self.button_frames == dcfg.HOLD_FRAMES:
+          self.next_preference()
+      elif self.button_down and self.button_press_seen:
+        # Released: the same frame count as the Panda decides.
+        self.button_press_seen = False
         if self.latched:
-          self.disarm("physical_button_cancel")
-        else:
+          if self.button_frames < dcfg.HOLD_FRAMES:
+            self.disarm("physical_button_cancel")
+        elif self.button_frames <= dcfg.TAP_FRAMES:
           self.try_arm(now_us)
       self.button_down = down
     self.check(now_us)
+
+  def next_preference(self):
+    if not self.spas_allowed:
+      return  # LKAS-only test stack
+    self.preference = dcfg.MODES[(dcfg.MODES.index(self.preference) + 1) % len(dcfg.MODES)]
+    self.preference_changes += 1
+    self.preference_announce = self.preference
 
   def panda_tx_rejected(self, data, now_us):
     if len(data) not in (4, 7):
@@ -189,9 +222,27 @@ class DualController:
       self.disarm(controller.reason)
 
   # --- transmit ---------------------------------------------------------------
+  def feedback_missing(self, protocol, now_us):
+    controller, key = (self.lkas, (0, 0x250)) if protocol == LKAS else (self.spas, (0, 0x392))
+    item = controller.samples.get(key)
+    return item is None or not 0 <= now_us - item[0] <= dcfg.FEEDBACK_MAX_AGE_US
+
   def wanted_mode(self, now_us):
     if not self.spas_allowed or self.wake_since is None or now_us - self.wake_since < dcfg.WAKE_US:
       return LKAS
+    if not self.latched:
+      if self.wake_target is not None and now_us - self.wake_target_since >= dcfg.WAKE_US:
+        self.wake_target = None
+      if self.wake_target is None:
+        for protocol in (SPAS, LKAS):
+          if not self.woken[protocol] and self.feedback_missing(protocol, now_us):
+            self.woken[protocol] = True
+            self.wake_target, self.wake_target_since = protocol, now_us
+            break
+      if self.wake_target is not None:
+        return self.wake_target
+    if self.preference != AUTO:
+      return self.preference
     speeds = self.wheel_raw()
     if speeds is None:
       return self.mode
@@ -224,19 +275,22 @@ class DualController:
     return bool(enabled and controls_enabled and lk.armed and lk.last_active and lk.last_request_bit and
                 not lk.driver_paused and pause_clear and not lk.angle_paused and not lk.last_standby and
                 not lk.toi_unavailable() and self.near_straight() and speeds is not None and
-                speeds[0] < SPAS_BELOW_RAW + RELEASE_SPEED_MARGIN_RAW)
+                speeds[0] < BAND_TO_SPAS_BELOW_RAW + RELEASE_SPEED_MARGIN_RAW and
+                (self.phase == "lkas_release" or speeds[0] < BAND_TO_SPAS_BELOW_RAW))
 
   def spas_release_ok(self, enabled, controls_enabled):
     sp = self.spas
     speeds = self.wheel_raw()
     return bool(enabled and controls_enabled and sp.armed and sp.last_active and not sp.paused and
                 sp.feedback_state == 5 and self.near_straight() and speeds is not None and
-                speeds[1] >= LKAS_FROM_RAW)
+                speeds[1] >= BAND_TO_LKAS_FROM_RAW)
 
   def step(self, requested_torque, lateral_enabled, now_us, controls_enabled=None, target_angle=0.):
     if controls_enabled is None:
       controls_enabled = lateral_enabled
     self.check(now_us)
+    if self.wake_since is not None and self.mode == LKAS:
+      self.woken[LKAS] = True  # the drive's first second is LKAS's wake
     want = self.wanted_mode(now_us)
     if not self.latched:
       self.phase = None

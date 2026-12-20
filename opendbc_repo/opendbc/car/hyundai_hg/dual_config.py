@@ -44,3 +44,18 @@ SPAS_RELEASE_TIMEOUT_US = 300_000
 # request, and a request must follow within LKAS_HANDOVER_WAIT_US (Panda: 1 s).
 LKAS_HANDOVER_SETTLE_US = 500_000
 LKAS_HANDOVER_WAIT_US = 900_000
+
+# 0.4.1: the LKAS button acts on release, counted in 0x050 frames (5 Hz), the
+# same way as the Panda (HG_TAP_FRAMES / HG_HOLD_FRAMES in hyundai_hg.h):
+#   a tap (at most TAP_FRAMES down frames, about 1 s) engages on release;
+#   engaged, a release before HOLD_FRAMES disengages;
+#   holding HOLD_FRAMES (about 5 s) switches the steering mode instead:
+#   Auto -> LKAS only -> SPAS only -> Auto. Every drive starts in Auto.
+TAP_FRAMES = 5
+HOLD_FRAMES = 25
+MODES = ("auto", "lkas", "spas")
+# Engaged, a switch the mode asks for happens only inside the Panda's band;
+# these are the host's edges of it (Panda: under 45 / from 40 km/h). Outside,
+# the new mode starts at the next engagement.
+BAND_TO_SPAS_BELOW_KPH = 42.
+BAND_TO_LKAS_FROM_KPH = 42.
