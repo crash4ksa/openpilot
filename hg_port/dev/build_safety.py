@@ -20,6 +20,10 @@ void select_hg_for_host_test(uint16_t parameter) {
 }
 
 bool hg_host_test_ready(void) { return hg_ready(); }
+#ifdef HG_HANDOVER_US  // dual 0.4.0 only; older sources compiled by comparison tests lack these
+bool hg_host_test_spas_mode(void) { return hg_spas_mode; }
+bool hg_host_test_handover(void) { return hg_handover_pending; }
+#endif
 void set_safety_mode_cnt(unsigned int value) { safety_mode_cnt = value; }
 '''
 

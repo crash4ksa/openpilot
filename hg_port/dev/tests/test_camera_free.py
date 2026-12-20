@@ -46,7 +46,9 @@ def test_zero_bootstrap_without_feedback_then_requires_a_new_button_press():
           assert torque==0 and not active
           zeros.append(count)
     if i<40:
-      assert not s.ci.CS.out.canValid
+      # dual 0.4.0: 0x250 no longer gates canValid (0x250 and 0x392 each come
+      # only after their protocol); the controller alone refuses to arm.
+      assert not s.ci.CS.hg.lkas.ready(1_000_000+i*10_000)
   assert len(zeros)>=55 and zeros[0]==0
   assert all((b-a)&15==1 for a,b in zip(zeros,zeros[1:]))
   assert row['controller']['armed'] and row['controller']['applied_counts']>0
@@ -127,7 +129,7 @@ def test_clu_loss_or_corruption_cancels_existing_request(problem):
 
 def test_all_clu_speeds_units_counters_and_raw_input_survive_private_copy(hardware_forward):
   s=hardware_forward
-  audit=ForwardAudit(12672,0,1,14)
+  audit=ForwardAudit(20864,0,1,14)
   for unit in (0,1):
     for raw in range(512):
       # Sweep all counters many times including wrap and the high speed bit.
@@ -178,14 +180,14 @@ def test_old_or_wrong_native_identity_has_no_outputs(hardware_forward,param):
 
 
 def test_camera_free_audit_requires_both_paths_and_modified_echoes():
-  a=ForwardAudit(12672,0,1,11)
+  a=ForwardAudit(20864,0,1,11)
   for addr,d,bus in [(0x316,bytes.fromhex('0519860a1918007f'),0),
                      (0x4F0,bytes(8),0),(0x250,bytes.fromhex('00040004'),2)]:
     a.feed(addr,d,bus,.1)
     for dest in a.destinations(bus,addr):
       a.feed(addr,a.copied_data(addr,d,bus,dest),128+dest,.11)
   assert a.done(1.101) and a.report()['matched']==3
-  bad=ForwardAudit(12672,0,1,11)
+  bad=ForwardAudit(20864,0,1,11)
   bad.feed(0x4F0,bytes(8),0,.1)
   bad.feed(0x4F0,bytes(8),130,.11)
   assert bad.check(.201) is not None

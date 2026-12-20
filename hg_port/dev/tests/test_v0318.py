@@ -55,7 +55,7 @@ def candidate(monkeypatch, path):
 
 def test_on_by_default_and_manifests_agree():
   # v0.3.18 shipped the v0.3.17 image (FW_0317); v0.3.19 has its own (test_v0319.py).
-  assert selection.BUILD_ID.startswith("HG-LATERAL-BETA-0.3.")
+  assert selection.BUILD_ID.startswith(("HG-LATERAL-BETA-0.3.", "HG-DUAL-SPAS-LKAS-0.4."))
   assert selection.ENABLED_BY_DEFAULT is True
   shas = {json.loads(m.read_text())["firmware"]["sha256"] for m in (PORT / "manifest.json", ROOT / "manifest.json")}
   assert len(shas) == 1 and len(FW_0317) == 64

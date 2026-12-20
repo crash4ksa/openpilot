@@ -1,6 +1,16 @@
 # Version history
 
-Full notes for v0.3.12 to v0.3.19 are in [release-notes/](release-notes/). Earlier versions are described in the `README*.md` and `VALIDATION*.md` files in [dev/](dev/).
+Full notes for v0.3.12 to v0.4.0 are in [release-notes/](release-notes/). Earlier versions are described in the `README*.md` and `VALIDATION*.md` files in [dev/](dev/).
+
+## v0.4.0 (Dec 20, 2026): dual SPAS + LKAS, branch `azera-hg-spas-lkas`
+
+- **New, separate branch.** Install link `crash4ksa/azera-hg-spas-lkas`. `azera-hg-lateral-beta` (LKAS only, v0.3.19) is unchanged.
+- **SPAS below 46 km/h, LKAS from 46 km/h, one LKAS press.** SPAS (`0x390`, angle) uses the rules of SPAS 0.4.6.1; LKAS (`0x248`, torque) uses the rules of v0.3.19. LKAS hands back to SPAS under 40 km/h. Engaged, a switch happens only with the wheel under 15° and no override; it stays engaged through it.
+- **SPAS override exit is request 2** (your choice), for the whole pause.
+- **Wake:** each drive starts with 1 s of neutral `0x248`, so the MDPS publishes `0x250` as well as `0x392` (auto variant coding). Arming needs both.
+- **New Panda firmware** `HG-DUAL-SPAS-LKAS-v0.4.0` (sha256 `fe7e5bef…5ca819542`), safety parameter `0x5180`. The host's frames choose the protocol; a cancel keeps the latch for a switch only inside a narrow band (under 20°, 40/45 km/h, no driver-pause window) and for 400 ms. Outside it everything is exactly as before.
+- Found and fixed while testing: the steering-angle input index in `safety.h` (it would have broken angle-source recovery on a closed-relay start), and a latch toggle mismatch when one MDPS feedback message was missing at the press.
+- **Tests:** 855 (61 new: firmware switching and rules, the full stack on a 0→60→0 km/h drive with both switches, overrides, ToiUnavail, missing feedback). 17 deliberately broken versions (nine firmware, eight comma) were each caught. **Not driven yet.**
 
 ## v0.3.19 (Dec 20, 2026): angle pause past 85°, new firmware
 

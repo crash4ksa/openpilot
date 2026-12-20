@@ -55,7 +55,7 @@ def run_reader(path, monkeypatch, tmp_path, fault, capsys):
   r.time = NS(monotonic=lambda: clock.now)
   frame = NS(address=0x248, src=2, dat=bytes.fromhex('00040004'))
   state = {
-    'pandaStates': [NS(pandaType='dos', safetyModel='hyundaiHgExperimental', safetyParam=12672,
+    'pandaStates': [NS(pandaType='dos', safetyModel='hyundaiHgExperimental', safetyParam=20864,
         controlsAllowed=False, faults=[], heartbeatLost=False, powerSaveEnabled=False,
         safetyRxChecksInvalid=False, safetyTxBlocked=0, safetyRxInvalid=0, uptime=100)],
     'carState': NS(canValid=True, canTimeout=False, steerFaultTemporary=False, steerFaultPermanent=False,

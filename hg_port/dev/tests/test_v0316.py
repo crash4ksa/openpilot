@@ -90,7 +90,7 @@ def shown_real(rec):
 
 def test_config_and_firmware_agree():
   text = HEADER.read_text()
-  assert selection.BUILD_ID.startswith("HG-LATERAL-BETA-0.3.1")  # 0.3.16+
+  assert selection.BUILD_ID.startswith(("HG-LATERAL-BETA-0.3.1", "HG-DUAL-SPAS-LKAS-0.4."))  # 0.3.16+, dual
   assert cfg.MDPS_SPEED_FLOOR_PAUSED_DURING_OVERRIDE and cfg.FLOOR_PAUSE_MAX_KPH == 40
   assert "#define HG_FLOOR_PAUSE_MAX_SPEED_RAW 1280U" in text and hg_controller.FLOOR_PAUSE_RAW == 1280
   assert "floor = !(hg_standby && hg_driver_paused && (hg_max_wheel_speed < HG_FLOOR_PAUSE_MAX_SPEED_RAW));" in text
@@ -307,7 +307,7 @@ def test_firmware_torque_in_low_speed_standby_is_rejected(hardware_forward):  # 
 
 def test_forward_audit_v16_skips_the_floor_check_only_around_driver_effort():
   from forward_audit import ForwardAudit
-  a = ForwardAudit(12672, 0, 1, 16)
+  a = ForwardAudit(20864, 0, 1, 16)
   ems = bytes([5, 0x22, 0x80, 0x0C, 0x77, 0x19, 30, 0x7F])
   a.feed(0x316, ems, 0, .05)
   assert a.expected[0, 0x316, 2] == 1                    # parked / not steering: floor audited

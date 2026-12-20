@@ -61,6 +61,7 @@ class NativeSafety:
       bool safety_rx_hook(CANPacket_t *msg); bool safety_tx_hook(CANPacket_t *msg);
       void can_set_checksum(CANPacket_t *msg); void set_timer(unsigned int value);
       bool get_controls_allowed(void); bool hg_host_test_ready(void);
+      bool hg_host_test_spas_mode(void); bool hg_host_test_handover(void);
       void set_safety_mode_cnt(unsigned int value);
       int safety_fwd_hook(int bus, int address);
       unsigned char safety_fwd_bus_mask(int bus, int address);
@@ -68,7 +69,7 @@ class NativeSafety:
     """)
     self.lib = self.ffi.dlopen(str(build(ROOT / "opendbc_repo", self.directory.name)))
     self.lib.set_timer(0)
-    self.lib.select_hg_for_host_test(12672)
+    self.lib.select_hg_for_host_test(20864)
 
   def packet(self, address, data, bus):
     packet = self.ffi.new("CANPacket_t *")
@@ -78,12 +79,13 @@ class NativeSafety:
     return packet
 
 def synthetic_inputs(sequence, speed_kph=60., angle_deg=0., driver=0, brake=False,
-                     gear=5, door=False, belt=False, button=False, mdps_fault=False, camera=False):
+                     gear=5, door=False, belt=False, button=False, mdps_fault=False, camera=False,
+                     spas_state=2, spas_driver=0, toi_unavail=False, lkas_feedback=True):
   """Synthetic protocol stimulus, never represented as recorded vehicle data."""
   def sumcheck(data):
     return bytes(data) + bytes([sum(data) & 255])
   raw = driver + 1024
-  mdps = sumcheck([raw & 255, (raw >> 8) | (64 if mdps_fault else 0), sequence & 15])
+  mdps = sumcheck([raw & 255, (raw >> 8) | (64 if mdps_fault else 0) | (16 if toi_unavail else 0), sequence & 15])
   angle = bytearray(int(round(angle_deg * 10)).to_bytes(2, "little", signed=True) +
                     bytes([0, 7, sequence & 15]))
   checksum = 0
@@ -103,7 +105,14 @@ def synthetic_inputs(sequence, speed_kph=60., angle_deg=0., driver=0, brake=Fals
     (0x690, bytes([64 if door else 0, 0, int(belt), 0, 0, 0, 0, 0]), 0),
     (0x4F0, clu, 0),
     (0x050, bytes([0, 3, 0, 19 if button else 3]), 0), (0x420, bytes(8), 0),
-  )]
+  ) if lkas_feedback or f[0] != 0x250]
+  if spas_state is not None:
+    # dual: SPAS feedback 0x392 (state, driver counts in 0.01 Nm + 2048, counter, sum).
+    # Present by default (idle state 2): the dual Panda arms only with both
+    # 0x250 and 0x392 present. spas_state=None leaves it out.
+    d = spas_driver + 2048
+    spas = bytearray([spas_state & 15, d & 255, (d >> 8) & 15, 0, 0, sequence & 255, 0])
+    frames.append(CanData(0x392, bytes(spas) + bytes([sum(spas) & 255]), 2))
   if camera:
     # Old-version comparison/reader fixtures only; new normal stimulus omits it.
     frames += [CanData(0x248,pack_request(bytes.fromhex("00040004"),0,False,sequence&15),1),
@@ -111,19 +120,22 @@ def synthetic_inputs(sequence, speed_kph=60., angle_deg=0., driver=0, brake=Fals
   return frames
 
 class Stack:
-  def __init__(self):
+  def __init__(self, spas=False):
     fp = {0: {a:n for a,n in (CORE_SIGNATURE | BODY_SIGNATURE).items() if a != 0x250}, 1: {}, 2: {0x250:4,0x2B0:5}}
     candidate = CAR.HYUNDAI_AZERA_HG_LATERAL_BETA
     cp = CarInterface.get_params(candidate, fp, [], False, False, False)
     sp = CarInterface.get_params_sp(cp, candidate, fp, [], False, False)
     self.ci = CarInterface(cp, sp)
+    # dual: the v0.3.19 regression suite runs the coordinator LKAS-only.
+    self.ci.CS.hg.spas_allowed = spas
     self.lateral = load_lateral_controller()(cp, sp, self.ci)
     self.vm = VehicleModel(cp)
     self.safety = NativeSafety()
     self.enabled = False
     self.limited = False
 
-  def tick(self, frames, now_ns, desired_curvature=0., force_inactive=False, target_override=None):
+  def tick(self, frames, now_ns, desired_curvature=0., force_inactive=False, target_override=None,
+           angle_override=None):
     native = self.safety
     native.lib.set_timer((now_ns // 1000) & 0xFFFFFFFF)
     for frame in frames:
@@ -143,6 +155,7 @@ class Stack:
     cc = structs.CarControl()
     cc.enabled, cc.latActive = self.enabled and not force_inactive, active
     cc.actuators.torque = float(torque if target_override is None else target_override)
+    cc.actuators.steeringAngleDeg = float(target_angle if angle_override is None else angle_override)
     applied, sends = self.ci.CC.update(cc, structs.CarControlSP(), self.ci.CS, now_ns)
     accepted = [bool(native.lib.safety_tx_hook(native.packet(f.address, f.dat, f.src))) for f in sends]
     self.limited = abs(applied.torque - cc.actuators.torque) > 1e-2  # as controlsd (steer_limited_by_safety)

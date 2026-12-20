@@ -49,7 +49,7 @@ def main():
     else:
       assert not cp.dashcamOnly and not cp.passive
       assert str(cp.safetyConfigs[0].safetyModel) == "hyundaiHgExperimental"
-      assert cp.safetyConfigs[0].safetyParam == 12672 and cp.steerAtStandstill and decode_buses(cp.flags) == (0, 0, 1)
+      assert cp.safetyConfigs[0].safetyParam == 20864 and cp.steerAtStandstill and decode_buses(cp.flags) == (0, 0, 1)
       # 0.3.12: -3.6 km/h, below the few mm/s a stopped car's filtered vEgo reads.
       assert abs(cp.minEnableSpeed + 1.0) < 1e-6 and abs(cp.minSteerSpeed + 1.0) < 1e-6
       assert cp.lateralTuning.pid.kf > 0 and all(g > 0 for g in cp.lateralTuning.pid.kpV)
@@ -86,6 +86,15 @@ def main():
       assert hgc.FLOOR_SETTLE_US < hgc.ARM_WAIT_US
       # 0.3.19: angle pause past 85 (resume under 83), with or without the driver; arms and waits past it.
       assert (cfg.ANGLE_PAUSE_DEG, cfg.ANGLE_RESUME_DEG, hgc.PANDA_ANGLE_WAIT_DEG) == (85., 83., 80.)
+      # 0.4.0: dual SPAS + LKAS. The coordinator owns the latch; SPAS under 40, LKAS from 46,
+      # switch under 15 deg; SPAS override exit is request 2; both sub-controllers follow it.
+      from opendbc.car.hyundai_hg import dual_config as dcfg, spas_config as scfg
+      from opendbc.car.hyundai_hg.dual_controller import DualController, LKAS
+      hg = ci.CS.hg
+      assert isinstance(hg, DualController) and hg.spas_allowed and hg.mode == LKAS and not hg.armed
+      assert hg.lkas.latch_external and hg.spas.latch_external and hg.lkas.dual
+      assert (dcfg.SPAS_BELOW_KPH, dcfg.LKAS_FROM_KPH, dcfg.SWITCH_MAX_ANGLE_DEG) == (40., 46., 15.)
+      assert scfg.PAUSE_EXIT_STATE == 2 and dcfg.WAKE_US == 1_000_000
   for value in (-384, 0, 384):
     frame = pack_request(bytes.fromhex("00040004"), value, True, 15)
     assert checksum_ok(0x248, frame)
@@ -94,7 +103,7 @@ def main():
     flagged = pack_request(bytes.fromhex("00e403e7"), value, True, 15)
     assert checksum_ok(0x248, flagged) and not int.from_bytes(flagged[:3], "little") & (1 << 13)
   assert Controller().step(384, True, 0) == []
-  print(json.dumps({"result": "PASS", "checks": "imports, no-input inhibition, PID parameters, rates 5/5, cap 250, floor 51 while engaged, arm settle, brake 200 ms, 90-degree cut, standby, angle pause, 160 km/h, encoding, F4 signature",
+  print(json.dumps({"result": "PASS", "checks": "imports, no-input inhibition, PID parameters, rates 5/5, cap 250, floor 51 while engaged, arm settle, brake 200 ms, 90-degree cut, standby, angle pause, 160 km/h, dual SPAS + LKAS coordinator, encoding, F4 signature",
                     "physical_mdps_validation": False, "can_tx": 0}))
 
 if __name__ == "__main__":

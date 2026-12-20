@@ -17,7 +17,7 @@ import live_check
 import installer_core as core
 
 
-@pytest.mark.parametrize('parameter,firmware_revision',[(4480,10),(12672,11)])
+@pytest.mark.parametrize('parameter,firmware_revision',[(4480,10),(20864,11)])
 def test_all_standard_id_routes_match_actual_native_policy(parameter,firmware_revision,tmp_path,monkeypatch):
   # The pre-install reader runs against v0.3.7. Selecting parameter 384 in the
   # new firmware is not equivalent: v0.3.8 also isolates reverse EMS traffic.
@@ -149,7 +149,7 @@ def test_positive_can2_aggregate_is_observational_only_with_added_host_audit():
 @pytest.mark.parametrize('firmware_revision',[10,11])
 def test_actual_reader_loop_counts_user_aggregate_delta_and_requires_delivery(tmp_path,monkeypatch,failure,firmware_revision):
   # Explicit time/messaging substitutes run the real live_check.observe loop.
-  parameter=12672 if firmware_revision==11 else 4480
+  parameter=20864 if firmware_revision==11 else 4480
   clock=NS(now=100.,iteration=0)
   monkeypatch.setattr(live_check.time,'monotonic',lambda:clock.now)
   cs=NS(canValid=True,canTimeout=False,vehicleSensorsInvalid=False,steerFaultTemporary=False,

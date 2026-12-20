@@ -163,7 +163,7 @@ void generic_brake_case(unsigned int mode, unsigned int param) {
 
 def test_generic_brake_exemption_is_only_hg_384(native_pause):
   s = native_pause.safety
-  for mode, param, allowed in [(35,12672,True), (35,4480,False), (35,384,False), (35,200,False), (8,0,False), (17,0,False)]:
+  for mode, param, allowed in [(35,20864,True), (35,12672,False), (35,4480,False), (35,384,False), (35,200,False), (8,0,False), (17,0,False)]:
     s.lib.generic_brake_case(mode,param)
     assert bool(s.lib.get_controls_allowed()) is allowed
     assert s.lib.test_brake_truth()

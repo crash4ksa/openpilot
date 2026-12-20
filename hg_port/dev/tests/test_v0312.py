@@ -106,8 +106,9 @@ def test_speed_thresholds_below_zero(monkeypatch, tmp_path):
 
 def test_firmware_bound_values_unchanged():
   text = HEADER.read_text()
-  assert cfg.SAFETY_PARAM == 12672
-  assert re.search(r"#define HG_ZERO_SPEED_PARAM \(384U \| 0x1000U \| 0x2000U\)", text)
+  assert cfg.SAFETY_PARAM == 20864
+  # dual 0.4.0: its own parameter 0x5180 (the LKAS-only images use 384 | 0x1000 | 0x2000)
+  assert re.search(r"#define HG_ZERO_SPEED_PARAM (\(384U \| 0x1000U \| 0x2000U\)|0x5180U)", text)
   limits = re.search(r"\.max_torque = (\d+), \.max_rate_up = (\d+), \.max_rate_down = (\d+),\s*"
                      r"\.max_rt_delta = (\d+), \.driver_torque_allowance = (\d+),\s*\.driver_torque_multiplier = (\d+)", text)
   assert limits and tuple(map(int, limits.groups())) == (cfg.STEER_MAX, cfg.STEER_DELTA_UP, cfg.STEER_DELTA_DOWN_FIRMWARE, 150, 50, 2)

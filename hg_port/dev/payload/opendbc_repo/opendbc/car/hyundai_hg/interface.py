@@ -68,7 +68,7 @@ class CarInterface(CarInterfaceBase):
         for address, data, bus in frames:
           if address == 0x3A0 and bus == 0:
             self.CS.hg_hud_external_seen = True
-          if address == 0x248 and bus == 192 + MDPS_BUS:
+          if address in (0x248, 0x390) and bus == 192 + MDPS_BUS:  # dual: both command streams
             rejected.append((data, timestamp // 1000))
           logical_bus = self.hg_rx_router.source(address, bus, timestamp // 1000, self.CS.hg.armed)
           if logical_bus is not None:

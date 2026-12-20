@@ -43,17 +43,17 @@
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/beta_config.py",
       "before_sha256": null,
-      "after_sha256": "5b44a709dd5be1ce44903e3e740cf8053d7bbc66c4a3073b2b869370daabf3db"
+      "after_sha256": "41dc049102a06ecfc5b409855ff447ff6bdef49150671d9bc89adab557493ff9"
     },
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/carcontroller.py",
       "before_sha256": "0eede3ac5502154ce36ad67d6d471a6879a87ea89965f1d8da5652166eb017d1",
-      "after_sha256": "23c8945449cdf76845aab8bab8ad0c19972c2e12357ec0155fabb4983a776940"
+      "after_sha256": "7ba26bfcb6a5b52285ccf6604918eb8f5b21f995eb6181f5926f4f8c3d2d8065"
     },
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/carstate.py",
       "before_sha256": "c95bfd5542af68ea49e57dacef8db091fceb663f29f67437ba41aa54f88bbd93",
-      "after_sha256": "571b2539c703bf71dc9bd579945f9c0041ccd774c421bf2dff7ab78b3c1a9241"
+      "after_sha256": "06a24c3a3037bbc93d161b10d682a9eeee08ccc05f09c7dccc881e5dd92d6973"
     },
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/fingerprint.py",
@@ -63,22 +63,22 @@
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/hg_controller.py",
       "before_sha256": "c96ded47db820df110cc7fa49ed6345e46812a020aff34e3f4d1b4ca16d742bd",
-      "after_sha256": "13d57a2f07af0effae32c779ca64165d8af35dcd484f85c4dd379ce7453838f0"
+      "after_sha256": "49651fbc9bac14c1b2469e74466703c940e902204d794dc9b6af9c898ba0aaf3"
     },
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/interface.py",
       "before_sha256": "b4f29ba8088e58d7421a27abe76de35af3b7b173828ee18d0bd1a9987cfe1207",
-      "after_sha256": "df245f1a7390ac8747c1cde667a3b282df75c8ee0a01dc6dca521f4c53127525"
+      "after_sha256": "18593bf456b53be6af16f30f27ed10fe3a038d881c18fcc419403cd6e20c5980"
     },
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/selection.py",
       "before_sha256": null,
-      "after_sha256": "c3b249bbdad0a2db22649dc066157442f8af22d69fba55b024a09e9c06033981"
+      "after_sha256": "5b5eb25c9de2b0bd3cecbd43e6372ed9b9e031796cab55bbbeb6eae6685bdb40"
     },
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/values.py",
       "before_sha256": "34c1177b81433489aca89f96e0a9dbb26721075bd6ae274ab1188f83862f297c",
-      "after_sha256": "e15d720a91329d1dcbeb6a13810fca79b2f4fadc87668e9fb58fdf96a18ad206"
+      "after_sha256": "0599824b647b21d3bb6a79903df298e81253d5f166d8125b32a5334bda2b09f8"
     },
     {
       "path": "opendbc_repo/opendbc/car/torque_data/params.toml",
@@ -88,17 +88,17 @@
     {
       "path": "opendbc_repo/opendbc/safety/modes/hyundai_hg.h",
       "before_sha256": "4516cd5bf3f7423755f8ee343d2f6fe7c951330cfed781d090f43b7a6b7bc268",
-      "after_sha256": "e9526b9736b7e10e6a20d63309ba70d19f36b758baa0ee7d7c5e2e4fa948b9fc"
+      "after_sha256": "a581a255a020c9ef5879b51d01eb45b334b4ef2e915da5767169d157b9ddc6c1"
     },
     {
       "path": "opendbc_repo/opendbc/safety/safety.h",
       "before_sha256": "b6b8f5662d518362233097c55958800f7282ca6e5c611fb5d390d87195125345",
-      "after_sha256": "8db236ad23578f3d6f2adaa6b4a56eafc504112c272a5b1365c2d28080583a71"
+      "after_sha256": "1388bafc421bec38ef7637909f241dfd916fcaa9f4134b517c62b52627f2d3eb"
     },
     {
       "path": "panda/board/obj/panda.bin.signed",
       "before_sha256": "f73f4a4ed0d9b26a5d9f5b88b49fe45febc14a980f84279a976f1e68af3dd9e4",
-      "after_sha256": "50cbb778a33930a829f97bf30c27a3adf806c3f6082f676a33e8171b2aee4d67"
+      "after_sha256": "fe7e5bef1ce3d4a3c21d172492171bf7ba59c7ef95647c9ff453a2c5ca819542"
     },
     {
       "path": "selfdrive/car/car_specific.py",
@@ -167,11 +167,11 @@
     "selfdrive/controls/lib/latcontrol.py": "89aed3bd9e8bf3a3180ddc5156f4fb7c2fb94ddb419d73d1b36c8556ca208181"
   },
   "firmware": {
-    "sha256": "50cbb778a33930a829f97bf30c27a3adf806c3f6082f676a33e8171b2aee4d67",
-    "bytes": 73184,
+    "sha256": "fe7e5bef1ce3d4a3c21d172492171bf7ba59c7ef95647c9ff453a2c5ca819542",
+    "bytes": 77072,
     "debug_rsa_n": "0xbde3c967468e31e3845ded8f1b40030be1a2830b85d1c7de7c7c757c2baf856c268fd59e36536917d32ca06a4d0b8e80eeb6980e6e6187640f88cf71de503e951a3affb5e376e2f3e4f80f79711b23b7cae098643de8736368d82347e825d45f57c458a63338abf365e99757a44ee7893576bb89ae47547d6715d8a4b0e28719",
     "debug_rsa_e": 65537,
-    "version": "HG-BETA384-v0.3.19-unknown-DEBUG"
+    "version": "HG-DUAL-SPAS-LKAS-v0.4.0-unknown-DEBUG"
   },
   "limits": {
     "max_torque_counts": 384,

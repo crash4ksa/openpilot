@@ -1,0 +1,23 @@
+Mutation checks, v0.4.0 (Dec 20, 2026)
+
+Each line: one deliberate break, applied alone, then tests/test_dual_firmware.py, tests/test_dual_host.py
+and tests/test_v040.py run with -x. CAUGHT = a test failed (the first one is named). Each variant compiles.
+F = Panda firmware (hyundai_hg.h / safety.h), H = comma side.
+
+CAUGHT  F1 handover band always true  tests/test_dual_firmware.py::test_lkas_cancel_outside_the_band_is_v0319[46.0-0.0]
+CAUGHT  F2 request-off in band may be a cut  tests/test_dual_firmware.py::test_engaged_lkas_to_spas_keeps_the_latch
+CAUGHT  F3 switch to LKAS ignores MDPS still in 3..5  tests/test_dual_firmware.py::test_spas_to_lkas_waits_for_the_mdps_to_leave_5
+CAUGHT  F4 LKAS request allowed with ToiUnavail  tests/test_dual_firmware.py::test_toi_unavailable_after_switch_blocks_the_request_only
+CAUGHT  F5 no 1 km/h copy while SPAS steers  tests/test_dual_firmware.py::test_speed_copy_follows_the_protocol - as...
+CAUGHT  F6 handover window never ends  tests/test_dual_firmware.py::test_handover_window_times_out - assert (...
+CAUGHT  F7 switch to SPAS while LKAS steers  tests/test_dual_firmware.py::test_switch_refused_while_the_other_protocol_steers
+CAUGHT  F8 SPAS arming without resting feedback  tests/test_dual_firmware.py::test_spas_arming_needs_the_mdps_resting_500_ms
+CAUGHT  F9 arming without both feedbacks  tests/test_dual_firmware.py::test_arming_needs_both_mdps_feedbacks[0x250]
+CAUGHT  H1 no wake before SPAS  tests/test_dual_host.py::test_no_arming_until_both_feedbacks_are_fresh
+CAUGHT  H2 switch at any angle  tests/test_dual_host.py::test_no_switch_away_from_straight - Assertion...
+CAUGHT  H3 SPAS override exit 7  tests/test_dual_host.py::test_spas_override_uses_request_2_and_resumes
+CAUGHT  H4 no LKAS settle after SPAS  tests/test_dual_host.py::test_full_drive_0_60_0_stays_engaged_across_both_switches[False]
+CAUGHT  H5 LKAS->SPAS during a driver pause  tests/test_dual_host.py::test_no_lkas_to_spas_during_a_driver_override
+CAUGHT  H6 no wait for ToiUnavail  tests/test_dual_host.py::test_toi_unavailable_that_never_clears_ends_the_session_cleanly
+CAUGHT  H7 no feedback freshness rule  tests/test_dual_host.py::test_both_feedbacks_required_to_arm_and_to_stay_armed
+CAUGHT  H8 handover may send 2 after 7  tests/test_dual_host.py::test_lkas_to_spas_when_the_mdps_rests_in_7_then_shows_2

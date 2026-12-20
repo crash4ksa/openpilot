@@ -65,7 +65,7 @@ def cut_runs(frames):
 def test_config_and_firmware_constants_agree():
   text, safety = HEADER.read_text(), SAFETY.read_text()
   assert (cfg.STEER_MAX, cfg.HOST_TORQUE_CAP, cfg.PID_TORQUE_SCALE) == (384, 250, 250)
-  assert cfg.PID_GAIN_SCALE == 384 / 250 and cfg.SAFETY_PARAM == 12672
+  assert cfg.PID_GAIN_SCALE == 384 / 250 and cfg.SAFETY_PARAM == 20864
   assert ".max_torque = 384," in text  # firmware limit kept for future testing
   assert cfg.MDPS_EMS_SPEED_FLOOR_KPH == cfg.MDPS_CLU_SPEED_FLOOR_KPH == 51
   assert "#define HG_EMS_SPEED_FLOOR_KPH 51U" in text
@@ -379,7 +379,7 @@ def test_mdps_copy_is_floored_while_the_driver_steers(hardware_forward, speed):
 
 
 def test_forward_audit_v14_expects_51_and_skips_the_pause():
-  a = ForwardAudit(12672, 0, 1, 14)
+  a = ForwardAudit(20864, 0, 1, 14)
   ems = bytes([5, 0x22, 0x80, 0x0C, 0x77, 0x19, 30, 0x7F])
   assert a.copied_data(0x316, ems, 0, 2)[6] == 51
   clu = (60 << 8).to_bytes(8, "little")

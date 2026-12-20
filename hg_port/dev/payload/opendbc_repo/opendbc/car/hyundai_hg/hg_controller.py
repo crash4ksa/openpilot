@@ -214,6 +214,12 @@ class Controller:
     self.angle_pauses = 0
     self.last_angle_wait = False
     self.last_angle_pause = False
+    # Dual port (0.4.0). dual_controller.py sets these; alone, this controller
+    # behaves exactly as in the LKAS-only port (v0.3.19).
+    self.latch_external = False  # the coordinator owns the LKAS-button latch
+    self.dual = False  # ToiUnavail (0x250 bit 12) waits instead of failing ready()
+    self.arm_wait_us = ARM_WAIT_US  # the coordinator allows longer after a switch
+    self.toi_waits = 0
 
   def panda_tx_rejected(self, data, now_us):
     # Source 194 is Panda's rejected-TX echo for physical MDPS bus 2. Cancel immediately;
@@ -289,7 +295,7 @@ class Controller:
         self.brake_disagreement_since = None
     if key == (0, 0x050):
       down = bool(data[3] & 16)
-      if down and not self.button_down:
+      if down and not self.button_down and not self.latch_external:
         self.armed = not self.armed and self.ready(now_us)
         self.armed_since = now_us
         self.arm_wait_since = now_us
@@ -344,7 +350,8 @@ class Controller:
       (self.brake_disagreement_since is None or now_us - self.brake_disagreement_since <= BRAKE_DISAGREE_US,
        "brake_signals_disagree"),
       (not body[0] & 64 and not body[2] & 1, "door_or_belt"),
-      (not mdps[1] & 0xD8, "mdps_status_fault"),
+      # dual: ToiUnavail (0x10) is handled in step(): no request while it is set.
+      (not mdps[1] & (0xC8 if self.dual else 0xD8), "mdps_status_fault"),
       (abs(driver) < 1000, "invalid_driver_torque"),
       (raw[0, 0x2B0][3] == 7, "angle_status"),
     )
@@ -354,6 +361,30 @@ class Controller:
         return False
     self.reason = "ready"
     return True
+
+  def toi_unavailable(self):
+    item = self.samples.get((0, 0x250))
+    return bool(self.dual and item and item[1][1] & 0x10)
+
+  def latch(self, now_us, settle_us=None, wait_us=ARM_WAIT_US):
+    """dual: the coordinator's latch now steers through LKAS. As a button press
+    here: the arm settle (default: the speed rule) and the arm wait start now."""
+    self.armed = True
+    self.armed_since = self.arm_wait_since = now_us
+    self.arm_settle_us = (FLOOR_SETTLE_US if self.max_wheel_raw() < ARM_SETTLE_MAX_SPEED_RAW else 0) \
+      if settle_us is None else settle_us
+    self.arm_wait_us = wait_us
+    self.reason = "armed"
+
+  def resume(self, now_us):
+    """dual: the 0x248 stream starts again (the Panda restarts its LKAS timing)."""
+    self.last_step = None
+    self.last_torque = 0
+    self.last_active = self.last_request_bit = self.last_standby = False
+    self.last_arm_settle = self.last_angle_wait = self.last_angle_pause = False
+    self.angle_frames = 0
+    self.rt_torque, self.rt_time = 0, now_us
+    self.floor_paused, self.floor_restored_at = False, None
 
   def step(self, requested_torque, lateral_enabled, now_us, controls_enabled=None):
     # Session enable is separate from latActive during a driver override.
@@ -389,9 +420,23 @@ class Controller:
     # As the Panda: armed with no request yet, the wait only runs under 80 degrees.
     if self.armed and not self.last_active and pause_angle >= PANDA_ANGLE_WAIT_DEG:
       self.arm_wait_since = now_us
-    if self.armed and not self.last_active and now_us - self.arm_wait_since > ARM_WAIT_US:
+    if self.armed and not self.last_active and now_us - self.arm_wait_since > self.arm_wait_us:
       self.armed = False
+      if self.latch_external:
+        self.reason = "arm_wait_timeout"
+    # dual: the MDPS says LKAS is unavailable (0x250 ToiUnavail). The Panda
+    # refuses a request then: end a session at once with the request bit off,
+    # and do not start one until it clears (the arm wait still runs).
+    toi_unavail = self.toi_unavailable()
+    toi_end = bool(toi_unavail and self.last_active)
+    if toi_end:
+      self.armed = False
+      self.reason = "mdps_lkas_unavailable"
     active = bool(self.armed and controls_enabled and (lateral_enabled or pause_session) and inputs_ready and finite)
+    toi_wait = bool(active and not self.last_active and toi_unavail)
+    if toi_wait:
+      active = False
+      self.toi_waits += 1
     # 0.3.17: arm settle. Right after arming below 55 km/h the MDPS has just
     # been given 51 km/h; send neutral frames (request bit off, zero torque)
     # for FLOOR_SETTLE_US before the session's first request. The Panda allows
@@ -465,7 +510,8 @@ class Controller:
       self.rt_torque = torque
       self.rt_time = now_us
     # On shutdown, one zero-torque active frame precedes inactive zero frames.
-    request_bit = active or self.last_active
+    # dual: not when the MDPS reports LKAS unavailable (the Panda refuses it).
+    request_bit = active or (self.last_active and not toi_end)
     # 0.3.14: 90-degree rule. Only inside an established session (this frame
     # and the last both active, last bit set or already cutting) is the bit
     # cleared; the firmware accepts this cut and keeps the session.
@@ -524,4 +570,6 @@ class Controller:
       self.reason = "angle_pause"
     elif angle_wait:
       self.reason = "angle_wait"
+    elif toi_wait:
+      self.reason = "lkas_unavailable_wait"
     return frames

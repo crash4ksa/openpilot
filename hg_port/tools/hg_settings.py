@@ -4,7 +4,7 @@
   python3 /data/openpilot/hg_port/tools/hg_settings.py
 
 Read only: changes no file or parameter, sends no CAN, opens no Panda connection.
-Each value is compared with the v0.3.19 settings ("OK", or "CHANGED" with the
+Each value is compared with the v0.4.0 settings (dual SPAS + LKAS) ("OK", or "CHANGED" with the
 expected value). Installed files are compared with hg_port/manifest.json in the
 checkout, or with a recovery package folder (/data/hg-0*) for the same build. The live part needs openpilot running (ignition on) and waits
 up to 3 seconds for it.
@@ -31,8 +31,11 @@ PARAMS = DATA / "params/d"
 
 FW_0317 = "c8c216451f11b6e0e8a544426c07efc320a27fb84925b5935c6ddb57543a05e7"
 FW_0319 = "50cbb778a33930a829f97bf30c27a3adf806c3f6082f676a33e8171b2aee4d67"
+FW_040 = "fe7e5bef1ce3d4a3c21d172492171bf7ba59c7ef95647c9ff453a2c5ca819542"
+EXPECTED_BUILD = "HG-DUAL-SPAS-LKAS-0.4.0"
 FW_KNOWN = {
-  FW_0319: "v0.3.19 as shipped",
+  FW_040: "v0.4.0 dual as shipped",
+  FW_0319: "v0.3.19 as shipped (LKAS only)",
   FW_0317: "v0.3.17 as shipped",  # also v0.3.18
   "e191c7a13ae1e11ee82a8ef5167155e39fa774cdda1e367b5cc485b59c764ac7": "v0.3.16",
   "644a2818b59d11a3042c613b10248001c6290d03bc4a160ebe6192ef29abf4c7": "v0.3.15",
@@ -129,7 +132,7 @@ def install(cfg_build):
   if JOURNAL.is_file():
     j = json.loads(JOURNAL.read_text())
     row("install state", f"{j.get('phase')} ({j.get('build_id', '?')})")
-  row("comma build", str(cfg_build), "HG-LATERAL-BETA-0.3.19")
+  row("comma build", str(cfg_build), EXPECTED_BUILD)
   if m:
     bad = [e["path"] for e in m["files"] if not (ROOT / e["path"]).is_file() or sha(ROOT / e["path"]) != e["after_sha256"]]
     name = "hg_port/manifest.json" if pkg.name == "hg_port" else pkg.name
@@ -188,20 +191,31 @@ def comma_side(sel):
   if name in profiles:
     g = profiles[name]
     print(f"    {name} as loaded  {fmt_gains([x * SCALE for x in g['kp']], [x * SCALE for x in g['ki']], g['kf'] * SCALE)}  (55 / 90 km/h)")
+  dual = constants(HG / "dual_config.py") if (HG / "dual_config.py").is_file() else {}
+  spas = constants(HG / "spas_config.py") if (HG / "spas_config.py").is_file() else {}
+  if dual:
+    row("protocols", f"SPAS under {dual.get('SPAS_BELOW_KPH'):g}, LKAS from {dual.get('LKAS_FROM_KPH'):g} km/h",
+        "SPAS under 40, LKAS from 46 km/h")
+    row("switch when", f"wheel under {dual.get('SWITCH_MAX_ANGLE_DEG'):g} deg, no override", "wheel under 15 deg, no override")
+    row("SPAS override exit", f"request {spas.get('PAUSE_EXIT_STATE')}", "request 2")
+    row("SPAS -> LKAS settle", f"{dual.get('LKAS_HANDOVER_SETTLE_US', 0) / 1e6:g} s neutral at 51 km/h", "0.5 s neutral at 51 km/h")
+    row("LKAS -> SPAS wait", f"{dual.get('SPAS_HANDOVER_WAIT_US', 0) / 1e6:g} s of request 2", "0.3 s of request 2")
+  else:
+    row("protocols", "LKAS only (not the dual build)", "SPAS under 40, LKAS from 46 km/h")
   return profiles
 
 
 def firmware():
   print("\nPanda firmware")
   if not FW.is_file():
-    row("image", "missing", "v0.3.19 as shipped")
+    row("image", "missing", "v0.4.0 dual as shipped")
     return
   b = FW.read_bytes()
   h = hashlib.sha256(b).hexdigest()
-  found = re.search(rb"HG-BETA384-[ -~]*?-(?:DEBUG|RELEASE)", b)
+  found = re.search(rb"HG-(?:BETA384|DUAL-SPAS-LKAS)-[ -~]*?-(?:DEBUG|RELEASE)", b)
   version = found.group().decode() if found else "no HG version text"
   print(f"  {'version text':<19}{version}")
-  row("image", f"{FW_KNOWN.get(h, 'unknown image')} ({h[:8]})", f"v0.3.19 as shipped ({FW_0319[:8]})")
+  row("image", f"{FW_KNOWN.get(h, 'unknown image')} ({h[:8]})", f"v0.4.0 dual as shipped ({FW_040[:8]})")
   limits = None
   for o in range(0, len(b) - 0x30, 4):
     if struct.unpack_from("<i", b, o)[0] == 384:
@@ -224,7 +238,10 @@ def firmware():
       if v in SPEED_RAW:
         speeds.append(SPEED_RAW[v])
   row("speed limit", f"{speeds[0]} km/h" if len(speeds) == 1 else "could not read from the image", "160 km/h")
-  if h == FW_0319:
+  if h == FW_040:
+    print(f"  {'protocols':<19}SPAS (0x390) and LKAS (0x248), one at a time; keeps the latch for a switch near straight")
+    print(f"  {'MDPS speed':<19}1 km/h while SPAS steers; 51 km/h while LKAS is engaged; real speed otherwise")
+  if h in (FW_0319, FW_040):
     print(f"  {'floor / standby':<19}51 km/h only while engaged; real speed in standby below 40; standby below 48 km/h while you steer")
     print(f"  {'angle pause':<19}past 80 deg with or without you steering (held down to 60); arms past 80 and waits")
     print(f"  {'brake signals':<19}may disagree 200 ms")
@@ -245,7 +262,7 @@ def live(profiles):
         row("car", str(cp.carFingerprint), "HYUNDAI_AZERA_HG_LATERAL_BETA")
         sc = cp.safetyConfigs[0] if len(cp.safetyConfigs) else None
         if sc is not None:
-          row("safety", f"{sc.safetyModel} / {sc.safetyParam}", "hyundaiHgExperimental / 12672")
+          row("safety", f"{sc.safetyModel} / {sc.safetyParam}", "hyundaiHgExperimental / 20864")
         pid = cp.lateralTuning.pid
         kp, ki = list(pid.kpV), list(pid.kiV)
         if len(kp) == 2 and len(ki) == 2:
@@ -304,9 +321,9 @@ def main():
     print("  (live part timed out; the sections above are complete)")
   print()
   if changed:
-    print("RESULT: differs from the expected v0.3.19 settings in: " + ", ".join(changed))
+    print("RESULT: differs from the expected v0.4.0 settings in: " + ", ".join(changed))
   else:
-    print("RESULT: everything matches the expected v0.3.19 settings.")
+    print("RESULT: everything matches the expected v0.4.0 settings.")
   return 0
 
 

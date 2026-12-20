@@ -4,7 +4,7 @@ Live selection requires the installed beta's explicit selection record.
 Installation starts in read-only mode; selection never bypasses engagement gates.
 """
 BETA_CAR = "HYUNDAI_AZERA_HG_LATERAL_BETA"
-# Firmware torque limit (Panda safety parameter 12672 = 384 + flags). Kept at 384
+# Firmware torque limit (Panda safety parameter 20864 = 384 + flags). Kept at 384
 # for future testing; the host never asks for more than HOST_TORQUE_CAP.
 STEER_MAX = 384
 # 0.3.14: host request cap. The MDPS faults when the request is 256 or more for
@@ -34,7 +34,7 @@ STEER_DELTA_DOWN = 5
 # does the host release faster, at this rate or straight to the bound.
 STEER_DELTA_DOWN_FIRMWARE = 6
 # Experimental EMS11 speed-floor profile. Real wheel speeds remain unmodified.
-SAFETY_PARAM = 384 | 0x1000 | 0x2000
+SAFETY_PARAM = 0x5180  # dual SPAS + LKAS (LKAS-only: 0x3180, SPAS-only: 0x4007)
 # 0.3.14: the Panda raises the MDPS copy of the speed to 51 km/h (was 60), as
 # tested with hg_floor.py on Dec 18. 0.3.15: always, also while the driver
 # steers (pausing it disengaged steering on the car; hg_nopause.py worked).

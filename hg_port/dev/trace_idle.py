@@ -231,8 +231,8 @@ def main():
             raise RuntimeError('Expected one DOS Panda.')
           ps = ps_list[0]
           cs, sd = sm['carState'], sm['selfdriveState']
-          if str(ps.pandaType) != 'dos' or (str(ps.safetyModel), int(ps.safetyParam)) != ('hyundaiHgExperimental', 12672):
-            raise RuntimeError('Expected DOS / hyundaiHgExperimental / 12672.')
+          if str(ps.pandaType) != 'dos' or (str(ps.safetyModel), int(ps.safetyParam)) != ('hyundaiHgExperimental', 20864):
+            raise RuntimeError('Expected DOS / hyundaiHgExperimental / 20864.')
           observed_controls_allowed |= ps.controlsAllowed
           if ps.controlsAllowed or sd.enabled:
             raise RuntimeError('Controls are enabled; this observation is only for inactive P.')

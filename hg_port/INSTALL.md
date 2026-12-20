@@ -1,4 +1,6 @@
-# Installing the Azera HG port
+# Installing the Azera HG port (dual SPAS + LKAS, v0.4.0)
+
+This branch, `azera-hg-spas-lkas`, steers with SPAS from standstill to 45 km/h and with LKAS from 46 to 160 km/h ([README §9](README.md#9-dual-spas--lkas-v040)). The LKAS-only port stays on `azera-hg-lateral-beta`. To change from one to the other, install again with the other link (or `git clone -b` the other branch). pandad flashes the matching Panda firmware on the next start.
 
 > [!WARNING]
 > Experimental, steering only, tested on one car. Read [README.md](README.md) first, especially sections 1 and 8.
@@ -21,10 +23,10 @@ This works on a fresh install, or after uninstalling the current software.
 2. Type the link exactly (it is case-sensitive):
 
    ```
-   crash4ksa/azera-hg-lateral-beta
+   crash4ksa/azera-hg-spas-lkas
    ```
 
-   The setup screen expands it to `installer.comma.ai/crash4ksa/azera-hg-lateral-beta`; typing the full link works too.
+   The setup screen expands it to `installer.comma.ai/crash4ksa/azera-hg-spas-lkas`; typing the full link works too.
 3. The device downloads the branch and reboots. On the first start:
    - **AGNOS.** sunnypilot v0.10.1 expects AGNOS 12.8. If the device runs another version, it updates first, as any sunnypilot install does.
    - **Firmware.** pandad flashes the HG Panda firmware. That start is slower; this is expected.
@@ -39,7 +41,7 @@ The same install by hand. On the comma, over SSH, parked:
 ```bash
 cd /data
 mv openpilot openpilot-backup-$(date +%Y%m%d)   # keeps your current install
-git clone --depth 1 -b azera-hg-lateral-beta https://github.com/crash4ksa/openpilot.git openpilot
+git clone --depth 1 -b azera-hg-spas-lkas https://github.com/crash4ksa/openpilot.git openpilot
 sudo reboot
 ```
 
@@ -66,7 +68,7 @@ If a check fails it tells you which one; fix it and run it again.
 
 ## Updates
 
-An install by link or by git follows the `azera-hg-lateral-beta` branch, like any openpilot install. Whatever is pushed to that branch reaches installed devices as a software update. A gain profile chosen with `--profile` applies to its own version only; after an update the default (B) is used until you set it again.
+An install by link or by git follows the `azera-hg-spas-lkas` branch, like any openpilot install. Whatever is pushed to that branch reaches installed devices as a software update. A gain profile chosen with `--profile` applies to its own version only; after an update the default (B) is used until you set it again.
 
 ## Check the settings
 
@@ -74,15 +76,17 @@ An install by link or by git follows the `azera-hg-lateral-beta` branch, like an
 python3 /data/openpilot/hg_port/tools/hg_settings.py
 ```
 
-This is read-only. It compares every setting, the 29 installed files and the Panda firmware with the expected v0.3.19 values. With the ignition on, it also shows what openpilot actually loaded. The last line should read `RESULT: everything matches the expected v0.3.19 settings.`
+This is read-only. It compares every setting, the 33 installed files and the Panda firmware with the expected v0.4.0 values, including the SPAS/LKAS switch speeds. With the ignition on, it also shows what openpilot actually loaded. The last line should read `RESULT: everything matches the expected v0.4.0 settings.`
 
 ## Driving
 
-1. Shift to D, check that the door is closed and the seatbelt latched, then press the car's **LKAS button**. The cluster shows the HG status (`0x3A0`), and sunnypilot engages. Cruise control is not needed.
-2. Turning the wheel yourself pauses steering. It resumes about 0.3 s after you let go, or about 0.5 s below 40 km/h. Below 40 km/h the steering is also light while you steer.
-3. Braking does **not** disengage; this port only steers.
-4. Press LKAS again to disengage.
-5. Steering works from standstill to 160 km/h. It has been driven up to 130 km/h; 130 to 160 km/h has not been driven yet.
+1. Shift to D, check that the door is closed and the seatbelt latched, then press the car's **LKAS button**. The cluster shows the HG status (`0x3A0`), and sunnypilot engages. Cruise control is not needed. Right after starting the car, give it a second or two: each drive begins with 1 s on the LKAS interface so the MDPS reports both its LKAS and its SPAS status, and the button does nothing until both are there.
+2. **Below 46 km/h SPAS steers** (it sets the wheel angle). Turning the wheel yourself pauses it; it resumes about 0.4 s after you let go, once the wheel is still.
+3. **From 46 km/h LKAS steers** (torque). Turning the wheel yourself pauses it; it resumes about 0.3 s after you let go, or about 0.5 s below 40 km/h.
+4. The switch happens only with the wheel nearly straight (under 15°), and only when you are not steering yourself. Expect about half a second without assist at each switch. In a curve the current mode keeps steering until the road straightens.
+5. Braking does **not** disengage; this port only steers.
+6. Press LKAS again to disengage.
+7. **v0.4.0 has not been driven yet.** Try it first on an empty road, at low speed, then through 40–50 km/h a few times, with your hands on the wheel. Send a log afterwards ([below](#send-a-log-after-a-drive)).
 
 ## Gain profiles
 
@@ -120,4 +124,4 @@ It finds the latest real drive and packs its logs into ZIP files in a new `/data
 
 ## Recovery package (owner's install)
 
-The owner also installs this port from a self-contained recovery package. It contains the same 29 files, the sunnypilot base bundle and `restore.py` with `--install`, `--enable`, `--profile` and `--rollback`. It is not stored in this repository because of the 243 MB base bundle. Its Arabic guide is in [docs/package-guide-ar.md](docs/package-guide-ar.md). The package's `restore.py` refuses a git install, because it pins its exact base commit; on a git install, use `hg_enable.py`.
+The owner also installs this port from a self-contained recovery package. It contains the LKAS-only port's 29 files (not this dual branch), the sunnypilot base bundle and `restore.py` with `--install`, `--enable`, `--profile` and `--rollback`. It is not stored in this repository because of the 243 MB base bundle. Its Arabic guide is in [docs/package-guide-ar.md](docs/package-guide-ar.md). The package's `restore.py` refuses a git install, because it pins its exact base commit; on a git install, use `hg_enable.py`.

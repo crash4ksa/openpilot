@@ -67,13 +67,16 @@ def accepted(rows):
 # --- version and settings -----------------------------------------------------------
 
 def test_version_settings_and_firmware():
-  assert selection.BUILD_ID == "HG-LATERAL-BETA-0.3.19"
+  # The dual image (0.4.0, tests/test_v040.py) carries the v0.3.19 LKAS rules unchanged.
+  assert selection.BUILD_ID in ("HG-LATERAL-BETA-0.3.19", "HG-DUAL-SPAS-LKAS-0.4.0")
   assert (cfg.ANGLE_PAUSE_DEG, cfg.ANGLE_RESUME_DEG) == (85., 83.)
   assert hg_controller.PANDA_ANGLE_WAIT_DEG == 80.
   text = HEADER.read_text()
   assert "#define HG_STANDBY_MIN_ANGLE_RAW 800" in text and "#define HG_ANGLE_PAUSE_HOLD_RAW 600" in text
   # the comma's thresholds sit inside the firmware's: pause at 85 >= 80, resume under 83 >= 60
   assert cfg.ANGLE_PAUSE_DEG >= 80. and cfg.ANGLE_RESUME_DEG >= 60.
+  if selection.BUILD_ID == "HG-DUAL-SPAS-LKAS-0.4.0":
+    return  # image pins: tests/test_v040.py
   assert 'BUILDER = "HG-BETA384-v0.3.19"' in (ROOT / "panda/SConscript").read_text()
   image = (ROOT / "panda/board/obj/panda.bin.signed").read_bytes()
   assert hashlib.sha256(image).hexdigest() == FW_0319 and b"HG-BETA384-v0.3.19" in image
@@ -326,7 +329,7 @@ def test_firmware_arm_wait_then_request_under_80_is_accepted():
 def test_forward_audit_v19_skips_the_floor_while_armed_without_requests():
   from forward_audit import ForwardAudit
   ems = bytes([5, 0x22, 0x80, 0x0C, 0x77, 0x19, 30, 0x7F])
-  a = ForwardAudit(12672, 0, 10, 19)
+  a = ForwardAudit(20864, 0, 10, 19)
   a.feed(0x3A0, bytes([6]) + bytes(7), 128, .1)              # armed, waiting past 85: no request yet
   a.feed(0x316, ems, 0, .2)
   assert a.expected[0, 0x316, 2] == 0                        # 51 or real: not audited
@@ -337,7 +340,7 @@ def test_forward_audit_v19_skips_the_floor_while_armed_without_requests():
   a.feed(0x3A0, bytes([1]) + bytes(7), 128, 4.1)             # not engaged any more
   a.feed(0x316, ems, 0, 5.2)
   assert a.expected[0, 0x316, 2] == 1 and (2, 0x316, ems) in a.pending   # real speed expected again
-  b = ForwardAudit(12672, 0, 2, 17)                          # revision 17 ignores the status
+  b = ForwardAudit(20864, 0, 2, 17)                          # revision 17 ignores the status
   b.feed(0x3A0, bytes([6]) + bytes(7), 128, .1)
   b.feed(0x316, ems, 0, .2)
   assert b.expected[0, 0x316, 2] == 1

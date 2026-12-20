@@ -75,7 +75,7 @@ void test_mode(uint16_t mode, uint16_t param) { set_safety_hooks(mode, param); }
 
 def test_every_standard_id_has_only_its_authorized_destinations():
   s = NativeSafety()
-  blocked = {0x248, 0x340, 0x390, 0x3A0}
+  blocked = {0x248, 0x340, 0x390, 0x4F4, 0x3A0}  # dual: host 0x4F4 too
   camera = {0x508, 0x3A0, 0x53E}
   for address in range(0x800):
     for bus in range(3):
@@ -84,7 +84,7 @@ def test_every_standard_id_has_only_its_authorized_destinations():
       elif address in blocked:
         expected = 0
       elif bus == 0:
-        expected = 0 if address in camera | {0x250, 0x165, 0x5E4} else 4
+        expected = 0 if address in camera | {0x250, 0x165, 0x392, 0x5E4} else 4
       elif bus == 2:
         expected = 0 if address in camera | {0x4B0, 0x316, 0x4F0} else 1
       else:

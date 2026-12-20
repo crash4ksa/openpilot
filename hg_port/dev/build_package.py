@@ -50,7 +50,7 @@ manifest={
                        "host_neutral_248_bootstrap":True,"steering_requires_live_mdps_250":True,
                        "physical_camera_free_startup_validated":False},
  "hardware":m["hardware"],"files":entries,"dependency_guards":guards,"firmware":firmware,
- "limits":{"max_torque_counts":384,"safety_param":12672,"rate_up_counts_per_frame":4,"rate_down_counts_per_frame":6,
+ "limits":{"max_torque_counts":384,"safety_param":20864,"rate_up_counts_per_frame":4,"rate_down_counts_per_frame":6,
            "nominal_rate_hz":100,"min_active_speed_kph":0,"min_engage_speed_kph":0,"max_development_speed_kph":90,
            "driver_override_counts":150,"driver_allowance_counts":50,"driver_multiplier":2,
            "native_tx_period_budget_us":8000,"native_tx_jitter_credit_us":5000,"native_tx_hard_floor_us":3000,

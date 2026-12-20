@@ -10,6 +10,8 @@ from opendbc.can import CANParser
 def checksum_ok(address, data):
   if address in (0x248, 0x250):
     return len(data) == 4 and data[3] == (sum(data[:3]) & 0xFF)
+  if address == 0x392:
+    return len(data) == 8 and data[7] == sum(data[:7]) % 256
   if address == 0x165:
     return len(data) == 8 and data[7] == reduce(xor, data[:7], 0)
   if address == 0x2B0:
@@ -22,6 +24,8 @@ def rolling_counter(address, data):
     return (int.from_bytes(data, "little") >> 14) & 15
   if address == 0x250:
     return data[2] & 15
+  if address == 0x392:
+    return data[5]
   if address == 0x165:
     return data[6] & 15
   if address == 0x2B0:
@@ -58,7 +62,7 @@ class HGCanParser(CANParser):
           if counter is not None:
             previous = self.last_counter.get(address)
             # Permit up to three lost frames, but reject frozen or large jumps.
-            if previous is not None and not 1 <= ((counter - previous) & 15) <= 4:
+            if previous is not None and not 1 <= ((counter - previous) & (255 if address == 0x392 else 15)) <= 4:
               error = "counter"
             # Resynchronization is for diagnostics only; it never enables TX.
             self.last_counter[address] = counter

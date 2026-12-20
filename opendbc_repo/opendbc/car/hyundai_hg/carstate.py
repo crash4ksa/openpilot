@@ -6,7 +6,7 @@ from opendbc.car.interfaces import CarStateBase
 from opendbc.car.hyundai_hg.parser import HGCanParser
 from opendbc.car.hyundai_hg.values import DBC_NAME, decode_buses
 from opendbc.car.hyundai_hg.beta_config import BETA_CAR, BRAKE_DISAGREE_S, GEAR_UNKNOWN_HOLD_S
-from opendbc.car.hyundai_hg.hg_controller import Controller
+from opendbc.car.hyundai_hg.dual_controller import DualController, SPAS
 
 
 # Read-only display threshold. Beta uses the 150-count driver-pause latch.
@@ -22,7 +22,7 @@ class CarState(CarStateBase):
     self.angle_rate = 0.
     self.brake_disagreement_since = None
     self.diagnostics = {}
-    self.hg = Controller()
+    self.hg = DualController()
     self.hg_hud_external_seen = False
     self.previous_armed = False
     self.enable_edge = False
@@ -58,6 +58,9 @@ class CarState(CarStateBase):
     if self.CP.carFingerprint == BETA_CAR:
       ret.steeringPressed = self.hg.driver_paused
     ret.steerFaultTemporary = bool(mdps["ToiFault"] or mdps["FailStat"])
+    if self.CP.carFingerprint == BETA_CAR and self.hg.mode == SPAS:
+      # dual: while SPAS steers, its own status decides (as SPAS 0.4.6.1).
+      ret.steerFaultTemporary = self.hg.spas.feedback_state in (6, 8)
     ret.stockLkas = bool(mdps["ToiActive"])
     # MotorOutputRaw has an uncalibrated unit and is retained in diagnostics.
     ret.yawRate = float(cp.vl["AZERA_ESC_DYNAMICS_220"]["YawRate"] * CV.DEG_TO_RAD)
@@ -124,6 +127,8 @@ class CarState(CarStateBase):
       "request": dict(cam.vl["AZERA_LKAS_REQUEST_248"]) if cam is not None else {},
       "cluster": dict(cam.vl["AZERA_LKAS_CLUSTER_508"]) if cam is not None else {},
       "mdps": dict(mdps),
+      "spas": dict(cp.vl["HG_S_MDPS11_392"]),
+      "steering_protocol": self.hg.mode,
     }
     if self.CP.carFingerprint == BETA_CAR:
       self.enable_edge = self.hg.armed and not self.previous_armed
@@ -147,7 +152,10 @@ class CarState(CarStateBase):
     # NaN marks optional monitoring messages; they do not gate CAN validity.
     parsers = {
       Bus.pt: HGCanParser(DBC_NAME, [
-        ("AZERA_MDPS_STATUS_250", 100), ("AZERA_STEER_ANGLE_2B0", 100),
+        # dual: 0x250 and 0x392 each appear only after the MDPS has seen its
+        # protocol; dual_controller.py requires both fresh to arm and to steer.
+        ("AZERA_MDPS_STATUS_250", math.nan), ("HG_S_MDPS11_392", math.nan),
+        ("AZERA_STEER_ANGLE_2B0", 100),
         ("AZERA_WHEEL_SPEEDS_4B0", 0), ("AZERA_ENGINE_329", 0),
         ("AZERA_BRAKE_STATUS_430", 0), ("AZERA_GEAR_59B", 0),
         ("AZERA_CRUISE_DISPLAY_420", 0),

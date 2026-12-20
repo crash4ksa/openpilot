@@ -32,7 +32,7 @@ PHYSICAL_BUSES = (0, 1, 2)
 # v0.3.11: CAR0 <-> MDPS2; CAN1 is unused. The relay joins 0/2 when
 # released. CAMERA_BUS remains a legacy diagnostic constant, never an input gate.
 CAR_BUS, CAMERA_BUS, MDPS_BUS = 0, 1, 2
-MDPS_MESSAGES = frozenset((0x165, 0x250, 0x5E4))
+MDPS_MESSAGES = frozenset((0x165, 0x250, 0x392, 0x5E4))  # dual: SPAS feedback 0x392 too
 CAMERA_MESSAGES = frozenset((0x248, 0x508, 0x3A0, 0x53E))
 
 

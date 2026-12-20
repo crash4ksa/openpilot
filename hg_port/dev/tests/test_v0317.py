@@ -75,8 +75,9 @@ def press(k, at=5):
 
 def test_config_and_firmware_agree():
   text = HEADER.read_text()
-  assert selection.BUILD_ID.startswith("HG-LATERAL-BETA-0.3.")  # 0.3.18 keeps this firmware
-  assert 'BUILDER = "HG-BETA384-v0.3.' in (ROOT / "panda/SConscript").read_text()  # v0.3.19 builds on it
+  assert selection.BUILD_ID.startswith(("HG-LATERAL-BETA-0.3.", "HG-DUAL-SPAS-LKAS-0.4."))  # 0.3.18 keeps this firmware
+  # v0.3.19 builds on it, and the dual image (0.4.0) on v0.3.19
+  assert any(b in (ROOT / "panda/SConscript").read_text() for b in ('BUILDER = "HG-BETA384-v0.3.', 'BUILDER = "HG-DUAL-SPAS-LKAS-v0.4.'))
   assert cfg.MDPS_SPEED_FLOOR_ONLY_WHILE_ENGAGED and cfg.ARM_SETTLE_MAX_KPH == 55. and cfg.BRAKE_DISAGREE_S == .2
   assert "#define HG_BRAKE_DISAGREE_US 200000U" in text and hg_controller.BRAKE_DISAGREE_US == 200_000
   assert "get_ts_elapsed(now, hg_brake_disagreement_since) <= HG_BRAKE_DISAGREE_US" in text
@@ -271,7 +272,7 @@ def test_firmware_brake_disagreement_boundary(hardware_forward, lagging, disagre
 
 def test_forward_audit_v17_expects_real_speed_unless_a_request_is_recent():
   from forward_audit import ForwardAudit
-  a = ForwardAudit(12672, 0, 2, 17)
+  a = ForwardAudit(20864, 0, 2, 17)
   ems = bytes([5, 0x22, 0x80, 0x0C, 0x77, 0x19, 30, 0x7F])
   a.feed(0x316, ems, 0, .05)
   assert a.expected[0, 0x316, 2] == 1
@@ -281,7 +282,7 @@ def test_forward_audit_v17_expects_real_speed_unless_a_request_is_recent():
   assert a.expected[0, 0x316, 2] == 1                    # within 1 s of a request: not audited
   a.feed(0x316, ems, 0, 1.2)
   assert a.expected[0, 0x316, 2] == 2                    # 1.1 s after: real speed again
-  b = ForwardAudit(12672, 0, 1, 17)
+  b = ForwardAudit(20864, 0, 1, 17)
   b.feed(0x248, bytes([0, 0x04, 0, 0x04]), 130, .1)      # request-off frames do not count
   b.feed(0x316, ems, 0, .2)
   assert b.expected[0, 0x316, 2] == 1

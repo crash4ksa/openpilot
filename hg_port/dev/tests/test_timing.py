@@ -142,7 +142,7 @@ void recorded_prior(unsigned int t, int count, int torque) {
 def test_rejected_echo_stops_host_before_mdps_fault_and_requires_new_press():
   stack = Stack()
   arm(stack)
-  h = stack.ci.CS.hg
+  h = stack.ci.CS.hg.lkas  # dual 0.4.0: the LKAS controller behind the coordinator
   bad = pack_request(bytes.fromhex("00040004"), h.last_torque, True, h.sequence)
   # The real host already consumed this counter when it published the frame.
   h.sequence = (h.sequence + 1) & 15

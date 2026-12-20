@@ -103,7 +103,7 @@ def main():
       raise RuntimeError('No CarParams')
     with car.CarParams.from_bytes(raw) as cp:
       param = int(cp.safetyConfigs[0].safetyParam) if len(cp.safetyConfigs) == 1 else -1
-    if param not in (4480,12672):
+    if param not in (4480,20864):
       raise RuntimeError('Start an HG beta session first')
     state=json.loads((state_dir/'state.json').read_text())
     revision={'0.3.10':10,'0.3.11':11}.get(state.get('package_version'))

@@ -60,7 +60,7 @@ def test_config_and_firmware_agree():
   assert cfg.STANDBY_ANGLE_DEG == 85. and "#define HG_STANDBY_MIN_ANGLE_RAW 800" in text  # firmware 80 deg
   assert "#define HG_STANDBY_GRACE_US 500000U" in text
   assert hg_controller.DRIVER_RELEASE_US - 200_000 < 500_000  # host ends its pause inside the grace
-  assert cfg.DEFAULT_GAIN_PROFILE == "B" and selection.BUILD_ID.startswith("HG-LATERAL-BETA-0.3.1")  # 0.3.15+
+  assert cfg.DEFAULT_GAIN_PROFILE == "B" and selection.BUILD_ID.startswith(("HG-LATERAL-BETA-0.3.1", "HG-DUAL-SPAS-LKAS-0.4."))  # 0.3.15+, dual
   assert (cfg.HOST_TORQUE_CAP, cfg.PID_TORQUE_SCALE, cfg.STEER_MAX, cfg.MDPS_EMS_SPEED_FLOOR_KPH) == (250, 250, 384, 51)
 
 
@@ -221,7 +221,7 @@ def test_floor_51_applies_whether_or_not_the_driver_steers(hardware_forward, dri
 
 
 def test_forward_audit_v15_expects_the_floor_always():
-  a = ForwardAudit(12672, 0, 1, 15)
+  a = ForwardAudit(20864, 0, 1, 15)
   ems = bytes([5, 0x22, 0x80, 0x0C, 0x77, 0x19, 30, 0x7F])
   assert a.copied_data(0x316, ems, 0, 2)[6] == 51
   a.feed(0x250, bytes([(1024 + 300) & 255, (1024 + 300) >> 8, 0, 0]), 2, .1)

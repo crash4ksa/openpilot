@@ -149,3 +149,27 @@ VAL_ 1288 SysState 0 "Off" 1 "ReadyNoControl" 2 "AfterCameraRestart" 3 "ActiveBo
 VAL_ 1288 SysWarning 0 "None" 4 "KeepHandsOnWheel" 9 "LkasSwitchedOffHandsOff" ;
 VAL_ 1435 GearRaw 0 "Park" 7 "Reverse" 6 "Neutral" 5 "Drive" ;
 VAL_ 1680 TurnLampRaw 0 "Off" 1 "Left" 2 "Right" 3 "Hazards" ;
+
+BO_ 912 HG_SPAS11_390: 7 SPAS
+ SG_ State : 0|4@1+ (1,0) [0|15] "" MDPS
+ SG_ TestMode : 4|2@1+ (1,0) [0|3] "" MDPS
+ SG_ AngleCommand : 8|16@1- (0.1,0) [-3276.8|3276.7] "deg" MDPS
+ SG_ Beep : 24|4@1+ (1,0) [0|15] "" MDPS
+ SG_ ModeSequence : 28|2@1+ (1,0) [0|3] "" MDPS
+ SG_ Alive : 32|8@1+ (1,0) [0|255] "" MDPS
+ SG_ Checksum : 40|8@1+ (1,0) [0|255] "" MDPS
+ SG_ Volume : 48|3@1+ (1,0) [0|7] "" MDPS
+
+BO_ 914 HG_S_MDPS11_392: 8 MDPS
+ SG_ State : 0|4@1+ (1,0) [0|15] "" SPAS
+ SG_ DriverRaw : 8|12@1+ (1,0) [0|4095] "counts" SPAS
+ SG_ AngleRaw : 24|16@1- (1,0) [-32768|32767] "raw" SPAS
+ SG_ Alive : 40|8@1+ (1,0) [0|255] "" SPAS
+ SG_ UnknownByte6 : 48|8@1+ (1,0) [0|255] "" SPAS
+ SG_ Checksum : 56|8@1+ (1,0) [0|255] "" SPAS
+
+BO_ 1268 HG_SPAS12_4F4: 8 SPAS
+ SG_ Raw : 0|64@1+ (1,0) [0|18446744073709551615] "" MDPS
+
+CM_ BO_ 912 "Layout from lomal788 spas branch at f7a82217; ModeSequence 2 and TestMode 0. SUM checksum excludes checksum byte. Initial 50 Hz cadence; HG acceptance unvalidated.";
+CM_ BO_ 914 "HG captures: SUM of bytes 0..6 in byte 7; byte 5 counter. DriverRaw minus 2048 and AngleRaw times 0.1 are candidates, not calibrated Nm or primary angle. Control uses SAS 0x2B0.";

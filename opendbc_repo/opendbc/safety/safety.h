@@ -197,7 +197,7 @@ bool safety_rx_hook(const CANPacket_t *msg) {
   if ((current_safety_mode == SAFETY_HYUNDAI_HG) && (current_safety_param == HG_ZERO_SPEED_PARAM) &&
       !hg_armed && (msg->addr == 0x2B0U) && (GET_LEN(msg) == 5U) &&
       ((msg->bus == 0U) || (msg->bus == 2U))) {
-    RxCheck *angle = &hg_rx_checks[1];
+    RxCheck *angle = &hg_rx_checks[HG_RX_CORE];  // dual: 0x2B0 follows 0x250 and 0x392
     if (angle->status.msg_seen && (angle->msg[angle->status.index].bus != msg->bus) &&
         (get_ts_elapsed(microsecond_timer_get(), angle->status.last_timestamp) > 100000U)) {
       angle->status = (RxStatus){0};
@@ -228,7 +228,7 @@ bool safety_rx_hook(const CANPacket_t *msg) {
   // onto the isolated MDPS receive port. TX acknowledgements are not RX.
   if ((current_safety_mode == SAFETY_HYUNDAI_HG) && (current_safety_param == HG_ZERO_SPEED_PARAM)) {
     if ((msg->addr == 0x3A0U) && (msg->bus == 0U)) { hg_hud_external_seen = true; }
-    stock_ecu_check(((msg->addr == 0x250U) && (msg->bus == 0U)) ||
+    stock_ecu_check((((msg->addr == 0x250U) || (msg->addr == 0x392U)) && (msg->bus == 0U)) ||
                     (((msg->addr == 0x4B0U) || (msg->addr == 0x316U)) && (msg->bus == 2U)));
   }
 
@@ -323,15 +323,15 @@ uint8_t safety_fwd_bus_mask(int bus_num, int addr) {
   // The host owns the cluster display. Never forward another producer's
   // display state, or forward the host's CAR0 display to the isolated MDPS.
   if (addr == 0x3A0) { return 0U; }
-  // Stock LKAS/SPAS commands remain excluded. Only the bounded host 0x248
-  // replacement can command the experimental lane-keeping controller.
-  if ((addr == 0x248) || (addr == 0x340) || (addr == 0x390)) {
+  // Stock LKAS/SPAS commands remain excluded. Only the bounded host 0x248 and
+  // 0x390/0x4F4 producers (dual port) can command the isolated MDPS.
+  if ((addr == 0x248) || (addr == 0x340) || (addr == 0x390) || (addr == 0x4F4)) {
     return 0U;
   }
   if (bus_num == 0) {
     // These IDs belong to the physically isolated MDPS/camera. Reject their
     // appearance on the car branch instead of creating a forwarding loop.
-    if ((addr == 0x250) || (addr == 0x165) || (addr == 0x5E4) ||
+    if ((addr == 0x250) || (addr == 0x165) || (addr == 0x392) || (addr == 0x5E4) ||
         (addr == 0x508) || (addr == 0x3A0) || (addr == 0x53E)) {
       return 0U;
     }
@@ -349,7 +349,22 @@ uint8_t safety_fwd_bus_mask(int bus_num, int addr) {
 // Called on a private forwarding copy, before the transport checksum is set.
 // Never alters raw RX, CAN0, camera1, wheel speeds, RPM, or host TX.
 // 0.3.14: floor 51 km/h. 0.3.16: paused in a low-speed standby. 0.3.17: only while engaged (hg_speed_floor_active).
+// dual: in SPAS mode the SPAS parking speed (1 km/h, sp_speed_spoof_active) instead.
 void safety_fwd_prepare(CANPacket_t *msg, uint8_t source, uint8_t destination) {
+  const bool hg_copy = (current_safety_mode == SAFETY_HYUNDAI_HG) &&
+      (current_safety_param == HG_ZERO_SPEED_PARAM) && !relay_malfunction &&
+      !current_safety_config.disable_forwarding && (source == 0U) && (destination == 2U);
+  if (hg_copy && sp_speed_spoof_active() && (msg->addr == 0x316U) && hg_ems_valid(msg)) {
+    msg->data[6] = HG_EMS_SPEED_KPH;
+  }
+  if (hg_copy && sp_speed_spoof_active() && (msg->addr == 0x4F0U) && !msg->extended && !msg->fd && (GET_LEN(msg) == 8)) {
+    const uint32_t raw = (GET_BYTES(msg, 0, 3) >> 8) & 511U;
+    const uint32_t speed = GET_BIT(msg, 6U) ? 1U : 2U; // 0.5 mph or 1 km/h
+    if (raw != 511U) {
+      msg->data[1] = (uint8_t)speed;
+      msg->data[2] = msg->data[2] & 0xFEU;
+    }
+  }
   if ((current_safety_mode == SAFETY_HYUNDAI_HG) &&
       (current_safety_param == HG_ZERO_SPEED_PARAM) && !relay_malfunction &&
       !current_safety_config.disable_forwarding && (source == 0U) && (destination == 2U) &&

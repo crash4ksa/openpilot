@@ -15,7 +15,7 @@ class ForwardAudit:
   BLOCKED = frozenset((0x248,0x340,0x390,0x164))
 
   def __init__(self, parameter, start, duration, firmware_revision=9):
-    if parameter not in (384,4480,12672):
+    if parameter not in (384,4480,20864):
       raise ValueError('Unsupported HG audit profile')
     self.parameter = parameter
     if firmware_revision not in (7,8,9,10,11,14,15,16,17,19):
@@ -59,12 +59,13 @@ class ForwardAudit:
 
   def destinations(self, bus, address):
     if self.firmware_revision >= 11:
-      if address in (0x248,0x340,0x390,0x3A0):
+      dual = self.parameter == 20864  # dual SPAS + LKAS: host 0x4F4, MDPS 0x392
+      if address in (0x248,0x340,0x390,0x3A0) or (dual and address == 0x4F4):
         return ()
       if address == 0x164:
         return (2,) if bus == 0 else ()
       if bus == 0:
-        return () if address in self.CAMERA | {0x250,0x165,0x5E4} else (2,)
+        return () if address in self.CAMERA | {0x250,0x165,0x5E4} | ({0x392} if dual else set()) else (2,)
       if bus == 2:
         return () if address in self.CAMERA | {0x4B0,0x316,0x4F0} else (0,)
       return ()
@@ -90,10 +91,10 @@ class ForwardAudit:
     if self.firmware_revision >= 17:
       return data  # not engaged: real speed (engaged copies are skipped)
     ems_floor = 51 if self.firmware_revision >= 14 else 60
-    if (self.parameter in (4480,12672) and address == 0x316 and source == 0 and destination == 2 and
+    if (self.parameter in (4480,20864) and address == 0x316 and source == 0 and destination == 2 and
         len(data) == 8 and data[0]&3 == 1 and int.from_bytes(data[2:4],'little') > 0 and data[6] < ems_floor):
       data = data[:6] + bytes([ems_floor]) + data[7:]
-    if (self.parameter == 12672 and self.firmware_revision >= 11 and address == 0x4F0 and
+    if (self.parameter == 20864 and self.firmware_revision >= 11 and address == 0x4F0 and
         source == 0 and destination == 2 and len(data) == 8):
       raw = (int.from_bytes(data[:3],'little') >> 8) & 511
       if self.firmware_revision >= 14:

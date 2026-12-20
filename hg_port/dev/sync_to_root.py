@@ -59,7 +59,7 @@ def main():
       if not a.check:
         shutil.copyfile(src, pay)
   fw = (DEV / FW).read_bytes()
-  found = re.search(rb"HG-BETA384-[ -~]*?-(?:DEBUG|RELEASE)", fw)
+  found = re.search(rb"HG-(?:BETA384|DUAL-SPAS-LKAS)-[ -~]*?-(?:DEBUG|RELEASE)", fw)
   m["firmware"].update(sha256=sha(DEV / FW), bytes=len(fw), version=found.group().decode() if found else None)
   if a.check:
     print("\n".join(changes) if changes else "in sync: the checkout matches the dev tree")

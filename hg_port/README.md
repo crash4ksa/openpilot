@@ -3,18 +3,18 @@
 > [!WARNING]
 > **Experimental. Not road-ready.** This port has been developed and tested on **one car**, a 2012 Hyundai Azera HG with modified hardware (below). It steers only; it never controls gas or brakes. The MDPS limits it works around were found from logs of that one car, not from Hyundai documentation. You are responsible for your car at all times: keep your hands on the wheel, and be ready for the steering to stop or fault at any moment.
 
-This branch (`azera-hg-lateral-beta`) is sunnypilot v0.10.1 `staging-tici` with an HG car port added. This folder explains how the port works, how to install it, and how to develop it further.
+This branch (`azera-hg-spas-lkas`) is sunnypilot v0.10.1 `staging-tici` with the **dual SPAS + LKAS** HG port: the MDPS's parking-assist angle interface (SPAS, `0x390`) steers from standstill to 45 km/h, and its lane-keeping torque interface (LKAS, `0x248`) from 46 to 160 km/h, behind one LKAS button ([section 9](#9-dual-spas--lkas-v040)). The LKAS-only port stays on `azera-hg-lateral-beta`. This folder explains how the port works, how to install it, and how to develop it further.
 
 | | |
 |---|---|
-| Version | **v0.3.19** (see [CHANGELOG.md](CHANGELOG.md)) |
-| Install | Custom Software link `crash4ksa/azera-hg-lateral-beta` at setup, no SSH ([INSTALL.md](INSTALL.md)) |
+| Version | **v0.4.0** dual SPAS + LKAS (see [CHANGELOG.md](CHANGELOG.md)) |
+| Install | Custom Software link `crash4ksa/azera-hg-spas-lkas` at setup, no SSH ([INSTALL.md](INSTALL.md)) |
 | Base | sunnypilot v0.10.1 `staging-tici`, commit `1f7233c` (a prebuilt release branch) |
 | Device | original **comma three** with the internal **DOS Panda (STM32F413, "F4")**, AGNOS 12.8 |
 | Not supported | comma 3X / any H7 Panda, other sunnypilot versions, other HG cars without testing |
-| Steering range | from standstill to 160 km/h (driven up to 130 km/h) |
-| Last road test | Dec 20, 2026: 30 minutes up to 130 km/h, engaged the whole drive, no MDPS faults, no CAN errors |
-| Files changed | 29 files of sunnypilot ([manifest.json](manifest.json)); development tree in [dev/](dev/) |
+| Steering | SPAS (angle) from standstill to 45 km/h, LKAS (torque) from 46 to 160 km/h; switches near straight |
+| Last road test | **v0.4.0 not driven yet.** Its LKAS rules are v0.3.19's (Dec 20, 2026: 30 minutes up to 130 km/h, no MDPS faults); its SPAS rules are SPAS 0.4.6.1's |
+| Files changed | 33 files of sunnypilot ([manifest.json](manifest.json)); development tree in [dev/](dev/) |
 
 Contents:
 1. [The car and the hardware](#1-the-car-and-the-hardware)
@@ -25,7 +25,10 @@ Contents:
 6. [The comma side](#6-the-comma-side)
 7. [Tuning](#7-tuning)
 8. [Known limits and open questions](#8-known-limits-and-open-questions)
-9. [Install](INSTALL.md) · [Develop](DEVELOPING.md) · [Version history](CHANGELOG.md)
+9. [Dual SPAS + LKAS (v0.4.0)](#9-dual-spas--lkas-v040)
+10. [Install](INSTALL.md) · [Develop](DEVELOPING.md) · [Version history](CHANGELOG.md)
+
+Sections 2 to 7 describe the LKAS side, unchanged from v0.3.19. The SPAS side and the switching between the two are in section 9.
 
 ---
 
@@ -354,12 +357,14 @@ Profile B is the default since v0.3.15. On the car it fixed weak centring at 80 
 ## 8. Known limits and open questions
 
 **Needs confirming on the road:**
+- **The dual port (v0.4.0) as a whole.** It is tested on the bench only (855 tests; 17 deliberately broken versions were each caught), against an idealised MDPS. Confirm: 0x250 appears within the 1 s wake on a cold start; the MDPS accepts the SPAS handshake 0.3 s after LKAS ends; at the switch to LKAS (46 km/h) 0x250 shows no ToiUnavail or fault; request 2 as the SPAS override exit frees the wheel promptly; neither switch is felt as more than a short loss of assist near straight.
 - **Angle pause** (v0.3.19) has only been replayed against logs, including the Dec 19 fault. Confirm that the MDPS stays fault-free past 90°, with and without your hands on the wheel, and that steering resumes promptly under 83°.
 - **Engaging below 51 km/h** (v0.3.17, the MDPS sees the real speed until the press): tested only on the bench. Confirm that steering starts about 0.3 s after the press without an MDPS fault, also from a stop, and that disengaging at low speed gives light steering at once.
 - **Brake release** (v0.3.17): confirm that braking to a stop and releasing no longer disengages.
 - **130 to 160 km/h**: not yet driven. Up to 130 km/h, a 30-minute drive (Dec 20, 2026) stayed engaged with no MDPS fault.
 
 **Known limits of the design:**
+- **Dual port:** about 0.4–0.6 s without assist at each switch (near straight only). The SPAS angle envelope narrows with speed (about 57° at 46 km/h, 35° at 60 km/h): if a curve keeps the wheel past 15° while you speed up, SPAS keeps steering inside that envelope until the wheel straightens and LKAS takes over.
 - While engaged, the speed floor makes the steering heavier than stock at low speed (the MDPS is shown 51 km/h), except while you take over below 40 km/h (v0.3.16). Not engaged, it is stock (v0.3.17).
 - F4 Panda only, and tied to sunnypilot `1f7233c`. Rebasing onto newer sunnypilot means porting the 29 files and rebuilding the firmware.
 - Safety mode 35 and the speed floor are local to this port. They do not meet upstream openpilot safety policy and would need a different design to be upstreamed.
@@ -370,5 +375,35 @@ Profile B is the default since v0.3.15. On the car it fixed weak centring at 80 
 - A test of the 256-count rule at highway speed.
 - Measuring the vehicle parameters instead of the current starting values.
 - A rebase onto current sunnypilot.
+
+## 9. Dual SPAS + LKAS (v0.4.0)
+
+One LKAS press, two ways of steering, never both at once:
+
+| Speed | Protocol | Rules | The MDPS is shown |
+|---|---|---|---|
+| standstill to 45 km/h | SPAS `0x390` (angle) + `0x4F4` | SPAS 0.4.6.1 | 1 km/h while SPAS steers |
+| 46 to 160 km/h | LKAS `0x248` (torque) | v0.3.19 | 51 km/h while engaged |
+
+Between 40 and 46 km/h the protocol in use stays in use: LKAS hands back to SPAS under 40 km/h (fastest wheel), SPAS hands over to LKAS from 46 km/h (slowest wheel).
+
+**When it switches.** Engaged, only with the wheel under 15°, with no driver override and no 85° angle pause. Otherwise the protocol in use keeps steering and the switch waits.
+
+**SPAS → LKAS** (speeding up). Request 7 until the MDPS leaves state 5 (one or two frames), then neutral `0x248` for 0.5 s while the MDPS sees 51 km/h, then the LKAS request, ramping from zero at 5 counts per frame. If `0x250` reports LKAS unavailable (ToiUnavail) the request waits; if it has not cleared within 0.9 s the session ends.
+
+**LKAS → SPAS** (slowing down). Torque to zero at 5 counts per frame (at most 0.5 s), one zero frame with the request bit and one without, then request 2 for 0.3 s, then the 3 → 4 → 5 handshake.
+
+**Wake.** The MDPS publishes `0x250` only after it has seen `0x248`, and `0x392` only after `0x390`; each then stays for a few ignition cycles (your bench test). The Panda needs both, because opendbc drops steering when either is missing for 1 s. So every drive starts with 1 s of neutral `0x248` before the first `0x390`, and arming needs both seen within 0.9 s, on the comma and on the Panda.
+
+**Driver override.** In SPAS the request goes to 2 (your choice; SPAS 0.4.6.1 used 3, then 7) with the measured angle, for the whole pause. SPAS resumes 0.4 s after you let go, once the wheel is still. In LKAS nothing changed from v0.3.19.
+
+**Panda** (one image, `HG-DUAL-SPAS-LKAS-v0.4.0`, safety parameter `0x5180`; the LKAS-only and SPAS-only images refuse it):
+- The host's frames set the protocol. The first `0x390` (state 2 or 7, LKAS idle) switches to SPAS. The first neutral `0x248` (SPAS idle, MDPS out of 3..5) switches back to LKAS. `0x4F4` is accepted only in SPAS mode.
+- Each protocol keeps its own checks. `0x392` is checked as in SPAS 0.4.6.1 in SPAS mode, and `0x250` as in v0.3.19 in LKAS mode.
+- **Handover band.** A cancel keeps the latch for a switch only inside the band, and only for 400 ms until the other protocol's first frame. The band is: wheel under 20°; under 45 km/h for LKAS → SPAS, from 40 km/h for SPAS → LKAS; no driver-pause window open. In the band a request-off `0x248` is a cancel, never one of the two tolerated cut frames (the comma cuts only past 85°). Outside the band a cancel disarms exactly as in the single-protocol images.
+- After a switch to LKAS the first request may come up to 1 s later, and never while ToiUnavail is set.
+- **Speed copy:** 1 km/h while SPAS steers, 51 km/h while LKAS is engaged, the real speed otherwise.
+
+**Comma side.** `dual_controller.py` owns the latch and the switching; `hg_controller.py` (LKAS) and `spas_controller.py` (SPAS) keep their own rules. controlsd runs the same PID as the LKAS port. In SPAS mode the PID's angle setpoint is the SPAS target, and the applied torque is reported as zero, so controlsd holds the PID integrator. Settings: `dual_config.py`, `spas_config.py`; LKAS settings stay in `beta_config.py`.
 
 Licence: MIT, like sunnypilot, openpilot, opendbc and panda (see [`LICENSE`](../LICENSE) and [`dev/LICENSE_UPSTREAM.md`](dev/LICENSE_UPSTREAM.md)).
