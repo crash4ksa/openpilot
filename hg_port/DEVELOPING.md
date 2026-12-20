@@ -11,7 +11,7 @@ The checkout root holds the **runtime**: sunnypilot `1f7233c` with the port's 29
 | `opendbc_repo/` | opendbc as in the base, with the HG car port, DBC and safety mode. Source of every `opendbc_repo/...` runtime file. |
 | `host/` | The changed sunnypilot files (`selfdrive/`, `sunnypilot/`, `system/`). Source of those runtime files. |
 | `panda/` | Panda source (sunnypilot panda `7eab6fd` + HG board changes). `panda/board/obj/panda.bin.signed` is the image that ships. |
-| `tests/` | 760 tests (pytest). |
+| `tests/` | 794 tests (pytest). |
 | `payload/`, `manifest.json` | The copies and hashes the tests compare with the sources (kept in sync by `sync_to_root.py`). |
 | `previous_payload/`, `upstream_host/`, `upstream_panda/`, `reference/`, `release_host/` | Earlier and upstream versions the tests compare against. |
 | `bench_stack.py` | The host stack on the bench: car inputs, PID, controller and a native build of the Panda safety mode, frame by frame. |
@@ -31,7 +31,7 @@ cd hg_port/dev
 PYTHONPATH=opendbc_repo:. python3 -m pytest -q
 ```
 
-Expect `760 passed` in about 2 minutes. `dev/pytest.ini` keeps pytest inside `dev/`, because the repository root's `conftest.py` needs libraries that are only built on the device.
+Expect `794 passed` in about 2 minutes. `dev/pytest.ini` keeps pytest inside `dev/`, because the repository root's `conftest.py` needs libraries that are only built on the device.
 
 The tests fall into five groups:
 

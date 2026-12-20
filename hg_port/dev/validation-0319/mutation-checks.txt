@@ -1,0 +1,10 @@
+Each change below was applied alone; the suite (tests/test_v0319.py, test_v0315.py, test_v0314.py) had to fail.
+F1 firmware: angle pause needs the driver pause again ............ caught
+F2 firmware: no hold down to 60 (80 only) ........................ caught
+F3 firmware: arm wait runs past 80 too ........................... caught
+H1 comma: no hysteresis (resume under 85) ........................ caught
+H2 comma: no torque release before the pause ..................... caught
+H3 comma: no wait when armed past 85 ............................. caught (after tightening the test to include the arming frames)
+H4 comma: no mirror of the Panda's arm wait ...................... caught
+H5 comma: no pause standby ....................................... caught
+Restored source: all pass. Full suite: 794 passed.

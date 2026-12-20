@@ -1,0 +1,4 @@
+v0.3.19 firmware, built twice with xPack arm-none-eabi-gcc 14.2.1-1.1 (build_firmware.sh):
+HG-BETA384-v0.3.19-unknown-DEBUG
+50cbb778a33930a829f97bf30c27a3adf806c3f6082f676a33e8171b2aee4d67  panda.bin.signed (73184 bytes), identical both builds
+Same toolchain rebuilt v0.3.17 byte for byte first: c8c216451f11b6e0e8a544426c07efc320a27fb84925b5935c6ddb57543a05e7

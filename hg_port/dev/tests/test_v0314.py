@@ -146,7 +146,11 @@ def test_angle_cut_is_opendbc_common_fault_avoidance_with_75_frames():
 
 
 @pytest.mark.parametrize("sign", [1, -1])
-def test_host_cuts_two_frames_past_85_degrees_and_firmware_keeps_the_session(sign):
+def test_host_pauses_past_85_degrees_instead_of_cutting(sign):
+  # v0.3.14 cut the request bit for 2 frames after 75 frames past 85; the Dec 19 log
+  # showed the cut does not reset the MDPS's timer. 0.3.19 (test_v0319.py) releases
+  # the torque at the normal rate and then pauses (request off, zero torque), staying
+  # engaged; no cut is sent.
   s = Stack()
   arm(s)
   rows = [tick(s, i, target=sign * .6) for i in range(10, 60)]
@@ -154,15 +158,11 @@ def test_host_cuts_two_frames_past_85_degrees_and_firmware_keeps_the_session(sig
   f = frames_248(rows)
   assert all(x["accepted"] for x in f)
   assert all(r["c_controls_allowed"] and r["controller"]["armed"] for r in rows)
-  runs = cut_runs(f)
-  assert len(runs) == 5 and all(length == 2 for _, length in runs)
-  # first cut after 75 over-angle frames; later ones every 78 frames (>= 75 set, >= 700 ms)
-  assert runs[0][0] == 50 + 75
-  assert all(b[0] - a[0] == 78 for a, b in zip(runs, runs[1:]))
-  # torque keeps its value through the cut (opendbc style)
-  for start, _ in runs:
-    assert f[start]["torque"] == f[start + 1]["torque"] == f[start - 1]["torque"] == sign * 150
-  assert s.ci.CS.hg.angle_cuts == 5
+  past = f[50:]
+  on = [x for x in past if x["request"]]
+  assert len(on) <= 150 // 5 + 1 and all(abs(b["torque"]) <= abs(a["torque"]) for a, b in zip(on, on[1:]))
+  assert not any(x["request"] for x in past[len(on):]) and all(x["torque"] == 0 for x in past[len(on):])
+  assert s.ci.CS.hg.angle_cuts == 0 and s.ci.CS.hg.angle_pauses == 1
 
 
 def test_no_cut_below_85_degrees():

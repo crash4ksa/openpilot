@@ -65,6 +65,14 @@ GEAR_UNKNOWN_HOLD_S = 0.5
 # MDPS faults were 90-degree faults in hand-steered turns (228-396 degrees), and
 # the 2-frame cut only delayed them by ~0.2 s. The firmware keeps the session.
 STANDBY_ANGLE_DEG = 85.
+# 0.3.19: angle pause. The comma never steers with the wheel at ANGLE_PAUSE_DEG
+# or more, with or without your hands on it: it ramps its torque to zero, clears
+# the request bit and stays engaged, then steers again once the wheel is back
+# under ANGLE_RESUME_DEG. It also arms past it and waits. Dec 19: the request came
+# back at 94.7 degrees after a hand-steered turn and the MDPS faulted. The Panda
+# allows this pause from 80 degrees (and holds it down to 60).
+ANGLE_PAUSE_DEG = 85.
+ANGLE_RESUME_DEG = 83.
 # 0.3.16: low-speed standby. While the driver pause holds below this speed
 # (max wheel speed), the request bit is cleared at any angle, and the Panda
 # then shows the MDPS the real speed. v0.3.14 changed the speed with the

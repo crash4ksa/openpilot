@@ -1,6 +1,6 @@
 {
-  "version": "0.3.18",
-  "build_id": "HG-LATERAL-BETA-0.3.18",
+  "version": "0.3.19",
+  "build_id": "HG-LATERAL-BETA-0.3.19",
   "base_repository": "sunnypilot/sunnypilot",
   "base_commit": "1f7233cb983f3c13fdbba47a86f8fbc796ad9211",
   "source_master_commit": "737a6c4236e843034680c951005b38d15815363f",
@@ -159,7 +159,7 @@
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/beta_config.py",
       "before_sha256": null,
-      "after_sha256": "f7bbf66d97bc0f6cb4e25178fac2a9bd48d149eaa269071df3c788f091811c04",
+      "after_sha256": "5b44a709dd5be1ce44903e3e740cf8053d7bbc66c4a3073b2b869370daabf3db",
       "mode": 420
     },
     {
@@ -183,7 +183,7 @@
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/hg_controller.py",
       "before_sha256": null,
-      "after_sha256": "5c7ef41bddff6800307f9863733cde630b588e53a2a549a6f54268b3ef046859",
+      "after_sha256": "13d57a2f07af0effae32c779ca64165d8af35dcd484f85c4dd379ce7453838f0",
       "mode": 420
     },
     {
@@ -207,7 +207,7 @@
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/selection.py",
       "before_sha256": null,
-      "after_sha256": "9319fce4cd18c92ed1136b9768252f6a8374fb8ed05698ecbcf7d11c0bb21d84",
+      "after_sha256": "c3b249bbdad0a2db22649dc066157442f8af22d69fba55b024a09e9c06033981",
       "mode": 420
     },
     {
@@ -237,7 +237,7 @@
     {
       "path": "opendbc_repo/opendbc/safety/modes/hyundai_hg.h",
       "before_sha256": null,
-      "after_sha256": "aa7e7e80937d5b238648cbab25b2973c0188b1eb1f09444a11faa89a44505d8c",
+      "after_sha256": "e9526b9736b7e10e6a20d63309ba70d19f36b758baa0ee7d7c5e2e4fa948b9fc",
       "mode": 420
     },
     {
@@ -255,7 +255,7 @@
     {
       "path": "panda/board/obj/panda.bin.signed",
       "before_sha256": "97abc90070bf600e688d8524cefb59d6cbdb9e4847a05e43e7f052b2875bb5e9",
-      "after_sha256": "c8c216451f11b6e0e8a544426c07efc320a27fb84925b5935c6ddb57543a05e7",
+      "after_sha256": "50cbb778a33930a829f97bf30c27a3adf806c3f6082f676a33e8171b2aee4d67",
       "mode": 420
     },
     {
@@ -314,11 +314,11 @@
     }
   ],
   "firmware": {
-    "sha256": "c8c216451f11b6e0e8a544426c07efc320a27fb84925b5935c6ddb57543a05e7",
-    "bytes": 73132,
+    "sha256": "50cbb778a33930a829f97bf30c27a3adf806c3f6082f676a33e8171b2aee4d67",
+    "bytes": 73184,
     "debug_rsa_n": "0xbde3c967468e31e3845ded8f1b40030be1a2830b85d1c7de7c7c757c2baf856c268fd59e36536917d32ca06a4d0b8e80eeb6980e6e6187640f88cf71de503e951a3affb5e376e2f3e4f80f79711b23b7cae098643de8736368d82347e825d45f57c458a63338abf365e99757a44ee7893576bb89ae47547d6715d8a4b0e28719",
     "debug_rsa_e": 65537,
-    "version": "HG-BETA384-v0.3.17-unknown-DEBUG"
+    "version": "HG-BETA384-v0.3.19-unknown-DEBUG"
   },
   "road_ready_claim": false,
   "physical_vehicle_validation": false,

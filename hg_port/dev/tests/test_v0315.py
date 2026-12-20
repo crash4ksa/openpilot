@@ -151,24 +151,31 @@ def test_firmware_standby_needs_the_wheel_past_80_degrees():
   assert not n.allowed                                   # at 70 degrees it is a cancel
 
 
-def test_firmware_standby_needs_the_driver_pause():
+def test_firmware_standby_needs_the_driver_pause_under_80_degrees():
+  # 0.3.19: past 80 degrees request off is an angle pause, driver or not
+  # (test_v0319.py). Under 80, above 48 km/h, without the driver pause: a cancel.
   n = Native()
-  n.steer(100, 0, angle_deg=120.)
+  n.steer(100, 0, angle_deg=70.)
   for _ in range(3):
-    assert n.tx(0, False, angle_deg=120.)
-  assert not n.allowed                                   # no driver pause: a cancel
+    assert n.tx(0, False, angle_deg=70.)
+  assert not n.allowed
 
 
 def test_firmware_standby_grace_after_the_pause_ends():
-  n = paused_session()
-  assert n.tx(0, False, driver=300, angle_deg=150.)
+  # A low-speed standby under 80 degrees (0.3.16) still lasts only the pause + 500 ms.
+  # (Past 80 degrees it is now an angle pause with no time limit: test_v0319.py.)
+  n = Native()
+  n.steer(100, 0, speed_kph=30., angle_deg=20.)
+  for _ in range(3):
+    assert n.tx(0, True, driver=300, speed_kph=30., angle_deg=20.)
+  assert n.tx(0, False, driver=300, speed_kph=30., angle_deg=20.)
   for _ in range(25):                                    # 250 ms below 100: Panda pause over at 200 ms
-    assert n.tx(0, False, driver=0, angle_deg=150.) and n.allowed
+    assert n.tx(0, False, driver=0, speed_kph=30., angle_deg=20.) and n.allowed
   assert n.hud(2)                                        # lane display valid in the grace
   for _ in range(20):                                    # host would resume here; it does not
-    assert n.tx(0, False, driver=0, angle_deg=150.)
+    assert n.tx(0, False, driver=0, speed_kph=30., angle_deg=20.)
   for _ in range(40):
-    n.tx(0, False, driver=0, angle_deg=150.)
+    n.tx(0, False, driver=0, speed_kph=30., angle_deg=20.)
   assert not n.allowed                                   # 500 ms grace over: request off = cancel
 
 

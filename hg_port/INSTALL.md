@@ -74,7 +74,7 @@ An install by link or by git follows the `azera-hg-lateral-beta` branch, like an
 python3 /data/openpilot/hg_port/tools/hg_settings.py
 ```
 
-This is read-only. It compares every setting, the 29 installed files and the Panda firmware with the expected v0.3.18 values. With the ignition on, it also shows what openpilot actually loaded. The last line should read `RESULT: everything matches the expected v0.3.18 settings.`
+This is read-only. It compares every setting, the 29 installed files and the Panda firmware with the expected v0.3.19 values. With the ignition on, it also shows what openpilot actually loaded. The last line should read `RESULT: everything matches the expected v0.3.19 settings.`
 
 ## Driving
 

@@ -18,7 +18,7 @@ class ForwardAudit:
     if parameter not in (384,4480,12672):
       raise ValueError('Unsupported HG audit profile')
     self.parameter = parameter
-    if firmware_revision not in (7,8,9,10,11,14,15,16,17):
+    if firmware_revision not in (7,8,9,10,11,14,15,16,17,19):
       raise ValueError('Unsupported HG forwarding revision')
     self.firmware_revision = firmware_revision
     # v0.3.14 firmware: floor 51 km/h, suspended during the driver pause. The
@@ -30,6 +30,11 @@ class ForwardAudit:
     # (source 130) marks a session; within REQUEST_SKIP of one either payload is
     # legitimate, otherwise (parked, not engaged) the copy carries the real speed.
     self.last_request = None
+    # v0.3.19: armed with the wheel past 85 (angle pause, or waiting after LKAS)
+    # there may be no request for any length of time while 51 km/h applies. The
+    # cluster status 0x3A0 (source 128 echo) reads 2 or 6 while the comma is
+    # engaged or armed; within REQUEST_SKIP of one either payload is legitimate.
+    self.last_engaged = None
     self.start, self.end = start, start+duration
     self.pending = defaultdict(deque)
     self.early = defaultdict(deque)
@@ -45,6 +50,8 @@ class ForwardAudit:
     # v0.3.14: paused for the whole driver pause; v0.3.15: never paused; v0.3.16:
     # paused only in an armed low-speed standby, which needs the driver pause;
     # v0.3.17: applied only while engaged.
+    if self.firmware_revision >= 19 and self.last_engaged is not None and stamp-self.last_engaged <= self.REQUEST_SKIP:
+      return True
     if self.firmware_revision >= 17:
       return self.last_request is not None and stamp-self.last_request <= self.REQUEST_SKIP
     return (self.firmware_revision in (14, 16) and self.last_effort is not None and
@@ -105,6 +112,8 @@ class ForwardAudit:
     data = bytes(data)
     if address == 0x248 and source == 130 and len(data) == 4 and data[1] & 16:
       self.last_request = stamp
+    if address == 0x3A0 and source == 128 and len(data) == 8 and data[0] in (2, 6):
+      self.last_engaged = stamp
     if source in (128,129,130):
       if stamp < self.start-self.EARLY_TOLERANCE:
         return

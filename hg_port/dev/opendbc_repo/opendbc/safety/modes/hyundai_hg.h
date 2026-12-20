@@ -101,9 +101,22 @@ static uint32_t hg_req_cut_last;
 // 0.3.16: standby is also allowed below 48 km/h at any angle (wheel speeds
 // 0x4B0, checked fresh by hg_ready; the host uses 40), for the low-speed
 // override below.
+// 0.3.19: angle pause. The request coming back at 94.7 degrees after a
+// hand-steered turn (Dec 19, the driver had let go: the pause and its 500 ms
+// grace were over) still faulted the MDPS. Standby is now allowed past 80
+// degrees with or without the driver pause, for any length of time; once in
+// standby, down to 60 degrees, so a wheel unwinding fast never races the host,
+// which resumes under 83 (it pauses at 85). And armed with no request yet, the
+// 500 ms to the first request only runs under 80 degrees: the host may arm with
+// the wheel past 85 and wait there paused. In both cases the host sends zero
+// torque with the request bit off, the same frames as any standby.
+// Trade-off: past 60 degrees a host cancel now looks like a pause, so the
+// firmware disarms on the first request-off frame under 60 degrees (or the LKAS
+// button), not at once.
 #define HG_STANDBY_GRACE_US 500000U
 #define HG_STANDBY_MIN_ANGLE_RAW 800  // 0.1 degree units
 #define HG_STANDBY_MAX_LOW_SPEED_RAW 1536U  // 48 km/h in 1/32 km/h
+#define HG_ANGLE_PAUSE_HOLD_RAW 600  // 0.3.19: an angle pause holds down to 60 degrees
 static int hg_angle_raw;
 static bool hg_standby;
 static bool hg_pause_end_seen;
@@ -256,9 +269,15 @@ static bool hg_ready(void) {
 }
 
 static bool hg_standby_allowed(uint32_t now, bool enabled, bool in_request) {
-  return enabled && in_request &&
-         ((ABS(hg_angle_raw) >= HG_STANDBY_MIN_ANGLE_RAW) || (hg_max_wheel_speed < HG_STANDBY_MAX_LOW_SPEED_RAW)) &&
-         (hg_driver_paused || (hg_pause_end_seen && (get_ts_elapsed(now, hg_pause_end) < HG_STANDBY_GRACE_US)));
+  const int angle = ABS(hg_angle_raw);
+  const bool pause_window = hg_driver_paused ||
+                            (hg_pause_end_seen && (get_ts_elapsed(now, hg_pause_end) < HG_STANDBY_GRACE_US));
+  // 0.3.15/0.3.16: while the driver steers (+500 ms), past 80 degrees or below 48 km/h.
+  const bool driver_standby = pause_window &&
+                              ((angle >= HG_STANDBY_MIN_ANGLE_RAW) || (hg_max_wheel_speed < HG_STANDBY_MAX_LOW_SPEED_RAW));
+  // 0.3.19: angle pause, with or without the driver.
+  const bool angle_pause = (angle >= HG_STANDBY_MIN_ANGLE_RAW) || (hg_standby && (angle >= HG_ANGLE_PAUSE_HOLD_RAW));
+  return enabled && in_request && (driver_standby || angle_pause);
 }
 
 // A request-off frame that keeps the session: only while enabled, after at
@@ -402,8 +421,15 @@ static bool hg_tx(const CANPacket_t *msg) {
   }
   // The previous accepted frame requested, was a tolerated request cut, or standby.
   const bool in_request = hg_last_request || (hg_req_cut_frames > 0) || hg_standby;
-  if (hg_armed && !in_request && get_ts_elapsed(now, hg_armed_since) > 500000U) {
-    hg_disarm();
+  if (hg_armed && !in_request) {
+    // 0.3.19: armed with the wheel past 80 degrees, the host waits (angle pause);
+    // the 500 ms to the first request start once the wheel is under 80.
+    if (ABS(hg_angle_raw) >= HG_STANDBY_MIN_ANGLE_RAW) {
+      hg_armed_since = now;
+    } else if (get_ts_elapsed(now, hg_armed_since) > 500000U) {
+      hg_disarm();
+    } else {
+    }
   }
   if (hg_armed && (!hg_ready() || !controls_allowed)) {
     hg_disarm();

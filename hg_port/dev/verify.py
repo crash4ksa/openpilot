@@ -84,6 +84,8 @@ def main():
       assert cfg.MDPS_SPEED_FLOOR_ONLY_WHILE_ENGAGED and (cfg.ARM_SETTLE_MAX_KPH, cfg.BRAKE_DISAGREE_S) == (55., .2)
       assert (hgc.ARM_SETTLE_MAX_SPEED_RAW, hgc.BRAKE_DISAGREE_US) == (1760, 200_000)
       assert hgc.FLOOR_SETTLE_US < hgc.ARM_WAIT_US
+      # 0.3.19: angle pause past 85 (resume under 83), with or without the driver; arms and waits past it.
+      assert (cfg.ANGLE_PAUSE_DEG, cfg.ANGLE_RESUME_DEG, hgc.PANDA_ANGLE_WAIT_DEG) == (85., 83., 80.)
   for value in (-384, 0, 384):
     frame = pack_request(bytes.fromhex("00040004"), value, True, 15)
     assert checksum_ok(0x248, frame)
@@ -92,7 +94,7 @@ def main():
     flagged = pack_request(bytes.fromhex("00e403e7"), value, True, 15)
     assert checksum_ok(0x248, flagged) and not int.from_bytes(flagged[:3], "little") & (1 << 13)
   assert Controller().step(384, True, 0) == []
-  print(json.dumps({"result": "PASS", "checks": "imports, no-input inhibition, PID parameters, rates 5/5, cap 250, floor 51 while engaged, arm settle, brake 200 ms, 90-degree cut, standby, 160 km/h, encoding, F4 signature",
+  print(json.dumps({"result": "PASS", "checks": "imports, no-input inhibition, PID parameters, rates 5/5, cap 250, floor 51 while engaged, arm settle, brake 200 ms, 90-degree cut, standby, angle pause, 160 km/h, encoding, F4 signature",
                     "physical_mdps_validation": False, "can_tx": 0}))
 
 if __name__ == "__main__":

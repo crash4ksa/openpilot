@@ -53,12 +53,12 @@ def candidate(monkeypatch, path):
 
 # --- version ------------------------------------------------------------------------
 
-def test_build_id_and_unchanged_firmware():
-  assert selection.BUILD_ID == "HG-LATERAL-BETA-0.3.18"
+def test_on_by_default_and_manifests_agree():
+  # v0.3.18 shipped the v0.3.17 image (FW_0317); v0.3.19 has its own (test_v0319.py).
+  assert selection.BUILD_ID.startswith("HG-LATERAL-BETA-0.3.")
   assert selection.ENABLED_BY_DEFAULT is True
-  assert 'BUILDER = "HG-BETA384-v0.3.17"' in (ROOT / "panda/SConscript").read_text()
-  for manifest in (PORT / "manifest.json", ROOT / "manifest.json"):
-    assert json.loads(manifest.read_text())["firmware"]["sha256"] == FW_0317
+  shas = {json.loads(m.read_text())["firmware"]["sha256"] for m in (PORT / "manifest.json", ROOT / "manifest.json")}
+  assert len(shas) == 1 and len(FW_0317) == 64
 
 
 # --- the selection rule ---------------------------------------------------------------
@@ -195,4 +195,4 @@ def test_settings_tool_agrees_with_selection(device, monkeypatch, value):
     path.write_text(value)
   settings = load_settings(device, monkeypatch)
   assert settings.steering_enabled() is selection.beta_selected(path)
-  assert "HG-LATERAL-BETA-0.3.18" in (PORT / "tools/hg_settings.py").read_text()
+  assert selection.BUILD_ID in (PORT / "tools/hg_settings.py").read_text()

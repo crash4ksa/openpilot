@@ -1,6 +1,15 @@
 # Version history
 
-Full notes for v0.3.12 to v0.3.18 are in [release-notes/](release-notes/). Earlier versions are described in the `README*.md` and `VALIDATION*.md` files in [dev/](dev/).
+Full notes for v0.3.12 to v0.3.19 are in [release-notes/](release-notes/). Earlier versions are described in the `README*.md` and `VALIDATION*.md` files in [dev/](dev/).
+
+## v0.3.19 (Dec 20, 2026): angle pause past 85°, new firmware
+
+- **Pause, not cancel, past 85°.** Whenever the wheel is at 85° or more, with or without your hands on it, the comma releases its torque at the normal rate, turns the request bit off and stays engaged. It steers again under 83°. Dec 19: the request came back at 94.7° after you let go of a hand-steered turn, and the MDPS faulted 1.1 s later.
+- **Engages past 90°.** LKAS pressed with the wheel past 85° engages and waits paused until the wheel is back under 83°.
+- **New Panda firmware** `HG-BETA384-v0.3.19` (sha256 `50cbb778…2aee4d67`): the angle pause is allowed from 80° without the driver pause, for any length, and holds down to 60°; armed with no request yet, the 500 ms only run under 80°.
+- Trade-off: past 60° a cancel by the comma alone looks like a pause to the Panda; it disarms on the first request-off frame under 60°, or on LKAS.
+- The 2-frame cut past 85° no longer fires (the pause comes first). The forward audit knows the angle pause (revision 19).
+- **Tests:** 794. The Dec 19 fault replayed: 156 request frames past 90° with v0.3.18, none with v0.3.19, still engaged. Eight deliberately broken versions (three firmware, five comma) were each caught.
 
 ## v0.3.18 (Dec 20, 2026): install by link, steering on by default
 

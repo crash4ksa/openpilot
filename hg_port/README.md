@@ -7,7 +7,7 @@ This branch (`azera-hg-lateral-beta`) is sunnypilot v0.10.1 `staging-tici` with 
 
 | | |
 |---|---|
-| Version | **v0.3.18** (see [CHANGELOG.md](CHANGELOG.md)) |
+| Version | **v0.3.19** (see [CHANGELOG.md](CHANGELOG.md)) |
 | Install | Custom Software link `crash4ksa/azera-hg-lateral-beta` at setup, no SSH ([INSTALL.md](INSTALL.md)) |
 | Base | sunnypilot v0.10.1 `staging-tici`, commit `1f7233c` (a prebuilt release branch) |
 | Device | original **comma three** with the internal **DOS Panda (STM32F413, "F4")**, AGNOS 12.8 |
@@ -96,8 +96,10 @@ Everything runs at 100 Hz (one `0x248` frame every 10 ms). Both the comma and th
    - the angle sensor status is valid;
    - the relay is working.
 4. **Engagement.** The arming edge is turned into an "enable" button event, so sunnypilot engages without cruise control. Cruise state is shown but does not gate anything. MADS is off for this car.
-5. **Steering.** From the arming press, the Panda shows the MDPS at least 51 km/h (§3). Below 55 km/h the comma first sends request-off frames for **300 ms** (arm settle, v0.3.17), so the MDPS has taken the raised speed before it's asked to steer. Then the request bit goes on, and torque ramps up from zero at up to 5 counts per frame. If no request starts within 500 ms of arming, both sides disarm.
+5. **Steering.** From the arming press, the Panda shows the MDPS at least 51 km/h (§3). Below 55 km/h the comma first sends request-off frames for **300 ms** (arm settle, v0.3.17), so the MDPS has taken the raised speed before it's asked to steer. Then the request bit goes on, and torque ramps up from zero at up to 5 counts per frame. If no request starts within 500 ms of arming, both sides disarm. Pressed with the wheel past 85°, it engages and waits paused (no request) for as long as the wheel stays past 83°; the 500 ms only run under 80° (v0.3.19).
 6. **Driver takes over.** When your torque on the wheel reaches **150** (MDPS units), both sides enter a **driver pause**: the comma sends zero torque, and the PID is reset. The pause ends when your torque has stayed below **100** for **300 ms** on the comma (200 ms on the Panda, so the Panda is always ready first). Torque then resumes from zero.
+
+   **Angle pause (v0.3.19).** Whenever the wheel is at **85° or more**, with or without your hands on it, the comma releases its torque at the normal rate, then turns the request bit off (zero torque) and **stays engaged**. It steers again once the wheel is back under **83°**. The MDPS faults when the request bit stays on past 90° for about 0.95 s; in a pause it has no request to time.
 
    **Below 40 km/h** the request bit also goes off during the pause (low-speed standby, v0.3.16), and only then does the Panda show the MDPS the real speed, so you get the normal light low-speed steering. When the Panda's pause ends, or the car reaches 40 km/h, 51 km/h goes back at once. The request bit stays off **300 ms** more, so the MDPS has re-enabled before it's asked to steer: steering takes back over about 0.5 s after you let go.
 7. **Disengaging:**
@@ -180,7 +182,7 @@ All signals are defined in [`opendbc_repo/opendbc/dbc/hyundai_azera_hg_receive_o
 
 ## 5. The Panda firmware: safety mode 35
 
-Source: [`opendbc_repo/opendbc/safety/modes/hyundai_hg.h`](../opendbc_repo/opendbc/safety/modes/hyundai_hg.h) plus the HG blocks in [`safety.h`](../opendbc_repo/opendbc/safety/safety.h). The board-side changes are in [`dev/panda/board`](dev/panda/board). The signed image is [`panda/board/obj/panda.bin.signed`](../panda/board/obj/panda.bin.signed) (version `HG-BETA384-v0.3.17-unknown-DEBUG`, sha256 `c8c21645…43a05e7`). pandad flashes it automatically at start whenever the Panda holds a different image.
+Source: [`opendbc_repo/opendbc/safety/modes/hyundai_hg.h`](../opendbc_repo/opendbc/safety/modes/hyundai_hg.h) plus the HG blocks in [`safety.h`](../opendbc_repo/opendbc/safety/safety.h). The board-side changes are in [`dev/panda/board`](dev/panda/board). The signed image is [`panda/board/obj/panda.bin.signed`](../panda/board/obj/panda.bin.signed) (version `HG-BETA384-v0.3.19-unknown-DEBUG`, sha256 `50cbb778…2aee4d67`). pandad flashes it automatically at start whenever the Panda holds a different image.
 
 **Identity.** `SAFETY_HYUNDAI_HG = 35` is a local number, not an upstream allocation. The mode only transmits and forwards with safety parameter `12672` (384 | 0x1000 | 0x2000). Any other parameter gives no TX and no forwarding.
 
@@ -228,6 +230,8 @@ Losing any of them disarms.
 - **request bit off means cancel.** It disarms, except in two cases:
   - **request cut:** up to 2 frames, after at least 75 request frames, at most once per 700 ms. Torque in a cut frame still passes every limit;
   - **standby:** zero torque, during the driver pause or up to 500 ms after it, with the Panda's own angle reading at 80° or more **or the car below 48 km/h** (v0.3.16). Any length is allowed;
+  - **angle pause** (v0.3.19): zero torque with the angle at 80° or more, with or without the driver pause, for any length; once paused, down to 60°. Trade-off: past 60° a cancel by the comma alone looks like a pause, so the Panda disarms on the first request-off frame under 60° (or on LKAS);
+- **armed with no request yet:** the 500 ms to the first request only run with the angle under 80° (v0.3.19);
 - any rejection disarms. The first rejection is recorded and printed by the main loop as a `HG_TX_REJECT_V2` line in the pandad log, with the reason bits, timing, data, counter, state and which inputs were bad.
 
 `0x3A0` frames must:
@@ -323,6 +327,7 @@ All values live in [`beta_config.py`](../opendbc_repo/opendbc/car/hyundai_hg/bet
 | `RT_DELTA` (hg_controller) | 150 | Maximum change per 250 ms. |
 | `MAX_ANGLE_DEG` / `FRAMES` / `CUT_FRAMES` | 85 / 75 / 2 | Request cut while the comma itself holds the wheel past 85°. |
 | `STANDBY_ANGLE_DEG` | 85 | Standby while you steer past it. |
+| `ANGLE_PAUSE_DEG` / `ANGLE_RESUME_DEG` | 85 / 83 | Angle pause past 85°, with or without you; steering again under 83° (v0.3.19). |
 | `STANDBY_LOW_SPEED_KPH` | 40 | Standby at any angle while you steer below it (Panda allows up to 48). |
 | `MDPS_*_SPEED_FLOOR_KPH` | 51 | Speed the MDPS is shown at minimum. |
 | `FLOOR_PAUSE_MAX_KPH` | 40 | Below this, during a low-speed standby, the MDPS gets the real speed. |
@@ -349,11 +354,10 @@ Profile B is the default since v0.3.15. On the car it fixed weak centring at 80 
 ## 8. Known limits and open questions
 
 **Needs confirming on the road:**
-- **Standby** (v0.3.15) for hand-steered turns past 90° has only been replayed against logs. Confirm that the MDPS stays fault-free and resumes promptly.
+- **Angle pause** (v0.3.19) has only been replayed against logs, including the Dec 19 fault. Confirm that the MDPS stays fault-free past 90°, with and without your hands on the wheel, and that steering resumes promptly under 83°.
 - **Engaging below 51 km/h** (v0.3.17, the MDPS sees the real speed until the press): tested only on the bench. Confirm that steering starts about 0.3 s after the press without an MDPS fault, also from a stop, and that disengaging at low speed gives light steering at once.
 - **Brake release** (v0.3.17): confirm that braking to a stop and releasing no longer disengages.
 - **130 to 160 km/h**: not yet driven. Up to 130 km/h, a 30-minute drive (Dec 20, 2026) stayed engaged with no MDPS fault.
-- **The comma holding the wheel past 90° on its own** (rare with the cap) is covered only by the 2-frame cut. That delays a fault by about 0.2 s; it does not prevent it.
 
 **Known limits of the design:**
 - While engaged, the speed floor makes the steering heavier than stock at low speed (the MDPS is shown 51 km/h), except while you take over below 40 km/h (v0.3.16). Not engaged, it is stock (v0.3.17).
