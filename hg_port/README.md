@@ -3,12 +3,12 @@
 > [!WARNING]
 > **Experimental. Not road-ready.** This port has been developed and tested on **one car**, a 2012 Hyundai Azera HG with modified hardware (below). It steers only; it never controls gas or brakes. The MDPS limits it works around were found from logs of that one car, not from Hyundai documentation. You are responsible for your car at all times: keep your hands on the wheel, and be ready for the steering to stop or fault at any moment.
 
-This branch (`azera-hg-spas-lkas`) is sunnypilot v0.10.1 `staging-tici` with the **dual SPAS + LKAS** HG port: the MDPS's parking-assist angle interface (SPAS, `0x390`) steers from standstill to 45 km/h, and its lane-keeping torque interface (LKAS, `0x248`) from 46 to 160 km/h, behind one LKAS button ([section 9](#9-dual-spas--lkas-v040)). The LKAS-only port stays on `azera-hg-lateral-beta`. This folder explains how the port works, how to install it, and how to develop it further.
+This branch (`azera-hg-spas-lkas-tici`) is sunnypilot v0.10.1 `staging-tici` with the **dual SPAS + LKAS** HG port: the MDPS's parking-assist angle interface (SPAS, `0x390`) steers from standstill to 45 km/h, and its lane-keeping torque interface (LKAS, `0x248`) from 46 to 160 km/h, behind one LKAS button ([section 9](#9-dual-spas--lkas-v040)). The LKAS-only port stays on `azera-hg-lateral-beta-tici`. This folder explains how the port works, how to install it, and how to develop it further.
 
 | | |
 |---|---|
 | Version | **v0.4.1** dual SPAS + LKAS (see [CHANGELOG.md](CHANGELOG.md)) |
-| Install | Custom Software link `crash4ksa/azera-hg-spas-lkas` at setup, no SSH ([INSTALL.md](INSTALL.md)) |
+| Install | Custom Software link `crash4ksa/azera-hg-spas-lkas-tici` at setup, no SSH ([INSTALL.md](INSTALL.md)) |
 | Base | sunnypilot v0.10.1 `staging-tici`, commit `1f7233c` (a prebuilt release branch) |
 | Device | original **comma three** with the internal **DOS Panda (STM32F413, "F4")**, AGNOS 12.8 |
 | Not supported | comma 3X / any H7 Panda, other sunnypilot versions, other HG cars without testing |

@@ -2,6 +2,11 @@
 
 Full notes for v0.3.12 to v0.4.1 are in [release-notes/](release-notes/). Earlier versions are described in the `README*.md` and `VALIDATION*.md` files in [dev/](dev/).
 
+## Branch names (Dec 20, 2026): `-tici`
+
+- On a comma three, sunnypilot 0.10.1 only goes onroad on a branch whose name ends in `-tici` ("Unsupported branch detected" otherwise). Install links are now `crash4ksa/azera-hg-spas-lkas-tici` (dual) and `crash4ksa/azera-hg-lateral-beta-tici` (LKAS only). Same code; the old names stay but cannot drive on a comma three.
+- The Vehicle menu may read "unrecognized": the HG is not in sunnypilot's own car list. The port identifies the car itself; do not pick a car there.
+
 ## v0.4.1 (Dec 20, 2026): LKAS button on release, 5 s hold changes mode
 
 - **The LKAS button acts when you let go.** A tap (within about 1 s) engages. Engaged, any press shorter than 5 s disengages, on release. The comma and the Panda count the same 5 Hz button frames.

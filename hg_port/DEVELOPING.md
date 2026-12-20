@@ -66,7 +66,7 @@ The tests fall into five groups:
 
    Steering is on by default (v0.3.18), so a new `BUILD_ID` needs no re-enabling. It only resets a gain profile chosen with `--profile` to the default.
 
-   Everything pushed to `azera-hg-lateral-beta` reaches installed devices as an update, so push only tested builds there.
+   Everything pushed to `azera-hg-lateral-beta-tici` reaches installed devices as an update, so push only tested builds there.
 
 When you change a value that exists on both sides (cap, rates, speed limit, standby angle, pause thresholds), change both. The agreement tests catch a mismatch.
 

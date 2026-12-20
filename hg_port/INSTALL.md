@@ -1,6 +1,6 @@
 # Installing the Azera HG port (dual SPAS + LKAS, v0.4.1)
 
-This branch, `azera-hg-spas-lkas`, steers with SPAS from standstill to 45 km/h and with LKAS from 46 to 160 km/h ([README §9](README.md#9-dual-spas--lkas-v040)). The LKAS-only port stays on `azera-hg-lateral-beta`. To change from one to the other, install again with the other link (or `git clone -b` the other branch). pandad flashes the matching Panda firmware on the next start.
+This branch, `azera-hg-spas-lkas-tici`, steers with SPAS from standstill to 45 km/h and with LKAS from 46 to 160 km/h ([README §9](README.md#9-dual-spas--lkas-v040)). The LKAS-only port stays on `azera-hg-lateral-beta-tici`. To change from one to the other, install again with the other link (or `git clone -b` the other branch). pandad flashes the matching Panda firmware on the next start.
 
 > [!WARNING]
 > Experimental, steering only, tested on one car. Read [README.md](README.md) first, especially sections 1 and 8.
@@ -23,16 +23,18 @@ This works on a fresh install, or after uninstalling the current software.
 2. Type the link exactly (it is case-sensitive):
 
    ```
-   crash4ksa/azera-hg-spas-lkas
+   crash4ksa/azera-hg-spas-lkas-tici
    ```
 
-   The setup screen expands it to `installer.comma.ai/crash4ksa/azera-hg-spas-lkas`; typing the full link works too.
+   The setup screen expands it to `installer.comma.ai/crash4ksa/azera-hg-spas-lkas-tici`; typing the full link works too.
 3. The device downloads the branch and reboots. On the first start:
    - **AGNOS.** sunnypilot v0.10.1 expects AGNOS 12.8. If the device runs another version, it updates first, as any sunnypilot install does.
    - **Firmware.** pandad flashes the HG Panda firmware. That start is slower; this is expected.
 4. **Steering is on by default** (since v0.3.18). There is nothing to enable: go to [Driving](#driving).
 
 The comma installer always clones `github.com/<user>/openpilot`, which is why this port's repository is named `openpilot`.
+
+The branch name must end in `-tici`: on a comma three, sunnypilot 0.10.1 refuses to go onroad on any other branch name (red alert *Unsupported branch detected*). The first links, `azera-hg-spas-lkas` and `azera-hg-lateral-beta`, hit exactly that; use the `-tici` names.
 
 ## Install over SSH (git)
 
@@ -41,7 +43,7 @@ The same install by hand. On the comma, over SSH, parked:
 ```bash
 cd /data
 mv openpilot openpilot-backup-$(date +%Y%m%d)   # keeps your current install
-git clone --depth 1 -b azera-hg-spas-lkas https://github.com/crash4ksa/openpilot.git openpilot
+git clone --depth 1 -b azera-hg-spas-lkas-tici https://github.com/crash4ksa/openpilot.git openpilot
 sudo reboot
 ```
 
@@ -68,7 +70,7 @@ If a check fails it tells you which one; fix it and run it again.
 
 ## Updates
 
-An install by link or by git follows the `azera-hg-spas-lkas` branch, like any openpilot install. Whatever is pushed to that branch reaches installed devices as a software update. A gain profile chosen with `--profile` applies to its own version only; after an update the default (B) is used until you set it again.
+An install by link or by git follows the `azera-hg-spas-lkas-tici` branch, like any openpilot install. Whatever is pushed to that branch reaches installed devices as a software update. A gain profile chosen with `--profile` applies to its own version only; after an update the default (B) is used until you set it again.
 
 ## Check the settings
 
