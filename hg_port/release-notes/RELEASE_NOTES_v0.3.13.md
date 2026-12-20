@@ -8,7 +8,7 @@ This is still an experimental build: `road_ready_claim: false`. No steering-torq
 
 | Change | v0.3.12 | v0.3.13 | Why |
 | --- | --- | --- | --- |
-| Torque release rate | 6 counts per 10 ms | **3 counts per 10 ms**. 6 is used only when the firmware's driver limiter requires it (see below). | On the 0.3.12 drive (route `00000003--a4c8dbe321`), 42 of the 44 MDPS faults (ToiFault + FailStat, DTC C1805) came while the request was falling 6 counts per frame for 3–5 frames in a row. Adding torque at 4 per frame never faulted: 0 faults in 3,223 frames, including ramps up to 260 counts. The i40 camera releases at 1–3 counts per frame and never used two 6-count steps in a row. |
+| Torque release rate | 6 counts per 10 ms | **3 counts per 10 ms**. 6 is used only when the firmware's driver limiter requires it (see below). | On the 0.3.12 drive (route `00000003--a4c8dbe321`), 42 of the 44 MDPS faults (ToiFault + FailStat, DTC C1805) came while the request was falling 6 counts per frame for 3–5 frames in a row. Adding torque at 4 per frame never faulted: 0 faults in 3,223 frames, including ramps up to 260 counts. |
 | Cruise display (0x420) | Cruise is available only for values 0x20 and 0x28. Any other value raised `vehicleSensorsInvalid`. | Available whenever bit 0x20 is set. Unknown values are no longer a sensor fault. | Same fix as SPAS 0.4.6.1. Using cruise produced 0x30, 0x68 and 0x70, and the old rule disengaged steering with "TAKE CONTROL IMMEDIATELY". |
 
 The build-up rate stays at 4 counts per frame. A one-frame drop to 0 (driver pause, cancel or shutdown) is unchanged. The 0.3.12 drive had five of these, including 86 → 0 and 68 → 0, and none faulted.

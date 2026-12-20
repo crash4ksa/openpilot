@@ -11,7 +11,8 @@ This branch (`azera-hg-lateral-beta`) is sunnypilot v0.10.1 `staging-tici` with 
 | Base | sunnypilot v0.10.1 `staging-tici`, commit `1f7233c` (a prebuilt release branch) |
 | Device | original **comma three** with the internal **DOS Panda (STM32F413, "F4")**, AGNOS 12.8 |
 | Not supported | comma 3X / any H7 Panda, other sunnypilot versions, other HG cars without testing |
-| Steering range | from standstill to 160 km/h (above 90 km/h not yet driven) |
+| Steering range | from standstill to 160 km/h (driven up to 130 km/h) |
+| Last road test | Dec 20, 2026: 30 minutes up to 130 km/h, engaged the whole drive, no MDPS faults, no CAN errors |
 | Files changed | 29 files of sunnypilot ([manifest.json](manifest.json)); development tree in [dev/](dev/) |
 
 Contents:
@@ -34,7 +35,7 @@ Contents:
 - **MDPS** (the electric power steering): replaced with the **facelift HG MDPS (2016–2017)**. The port sends its lane-keeping torque requests on CAN ID `0x248`. This is the only MDPS it has been developed and tested with.
 
   The original pre-facelift HG MDPS has **not been tested**. Nobody has checked whether it accepts `0x248`, or whether it would have the same limits (section 3).
-- **Lane camera:** a 2015 Kia/Hyundai **i40 LKAS camera** was fitted earlier. It sends `0x248`, `0x508` and `0x53E`. Since v0.3.11 the port does **not** use it: the comma's own road camera and driving model do the work, and the camera's messages are neither used nor forwarded.
+- **CAN termination:** a **120 Ω resistor** on the isolated MDPS segment (required, see below).
 
 **The comma.** An original comma three whose internal Panda is the STM32F413 ("F4", DOS board). The port's Panda firmware is built for the F4 only.
 
@@ -55,9 +56,13 @@ Contents:
 |---|---|---|
 | CAN0 | the car's CAN network | 500 kbit/s |
 | CAN2 | the isolated MDPS branch | 500 kbit/s |
-| CAN1 | unused (the i40 camera is not part of the signal path) | – |
+| CAN1 | unused | – |
 
-The MDPS keeps its original power, ground and ignition feed. Termination on both segments must be correct; the software cannot detect a missing terminator or a swapped CAN-H/CAN-L pair.
+The MDPS keeps its original power, ground and ignition feed.
+
+**A 120 Ω terminator on the MDPS segment is required.** The MDPS has no terminator inside: on the bench it reads open between CAN-H and CAN-L. On the car network it relies on the car's own terminators (60 Ω measured with the relay at rest). Once isolated, nothing terminates its segment, so add a 120 Ω resistor between CAN-H and CAN-L on the CAN2 side. Without it the segment shows CAN errors and loses a frame now and then. The Panda accepts no counter gap on the MDPS messages, so a single lost frame ends steering. With the resistor fitted, a 30-minute drive up to 130 km/h (Dec 20, 2026) had no errors, no MDPS faults and no disengagements.
+
+The software cannot detect a missing terminator or a swapped CAN-H/CAN-L pair, so check both with a multimeter, everything powered off.
 
 Why isolate the MDPS? It lets the Panda (1) be the only sender of `0x248` to the MDPS, (2) give the MDPS a minimum vehicle speed so it accepts steering at low speed (section 3), and (3) keep every other message flowing so the car behaves as stock.
 
@@ -120,7 +125,7 @@ The facelift MDPS has rules nobody had documented. They were measured on that MD
 | The **request bit on with the wheel past 90°** for about **0.95 s** faults it, even at zero torque. | Faults after exactly 95 frames past 90°. Route `00000018`: 6 of 6 faults in hand-steered turns (228–396°). | **Standby:** while you steer past 85°, the request bit is off. Also, after 0.75 s past 85° with the comma steering, the bit is cut for 2 frames. |
 | It does not steer at **low speed**: it enables from about 50 km/h and keeps working down to about 45 km/h. | MDPS behaviour on the car; a 0 km/h test with a raised speed worked. | **Speed floor:** the Panda raises the vehicle speed in the copies of `0x316` (EMS11) and `0x4F0` (CLU1) that go to the MDPS to at least **51 km/h**. |
 | Showing it a speed below its range **while the request bit is on** ends lane keeping. Giving 51 back in the same frame as a request doesn't let it re-enable. | v0.3.14 showed the real speed for the whole driver pause with the request bit on; steering disengaged on the car (Dec 18). | **Low-speed standby (v0.3.16):** real speed only after the request bit is off; 51 back 300 ms before the request returns. The same 300 ms is used after arming (v0.3.17). Route `00000028` (v0.3.16): 52 returns of the request after 51 came back, each taken by the MDPS within 11–20 ms, with no fault. |
-| Bit 13 of `0x248` (set by the stock camera) leads to `FailStat` when copied. | `FailStat` about 27 ms after the bit appeared, in all three attempts. | The port always sends bit 13 as 0, and the Panda rejects frames with it set. |
+| Bit 13 of `0x248` set leads to `FailStat`. | `FailStat` about 27 ms after the bit appeared, in all three attempts. | The port always sends bit 13 as 0, and the Panda rejects frames with it set. |
 
 **About the speed floor.** Only the MDPS sees the raised speed, and only while steering is engaged (since v0.3.17). The car, the cluster and the comma always see the true speed. Real speeds above 51 km/h pass unchanged, and the wheel-speed message `0x4B0` is never changed.
 
@@ -346,14 +351,13 @@ Profile B is the default since v0.3.15. On the car it fixed weak centring at 80 
 - **Standby** (v0.3.15) for hand-steered turns past 90° has only been replayed against logs. Confirm that the MDPS stays fault-free and resumes promptly.
 - **Engaging below 51 km/h** (v0.3.17, the MDPS sees the real speed until the press): tested only on the bench. Confirm that steering starts about 0.3 s after the press without an MDPS fault, also from a stop, and that disengaging at low speed gives light steering at once.
 - **Brake release** (v0.3.17): confirm that braking to a stop and releasing no longer disengages.
-- **Above 90 km/h**: centring with profile B, whether the 256-count rule still holds at speed, and fault behaviour.
+- **130 to 160 km/h**: not yet driven. Up to 130 km/h, a 30-minute drive (Dec 20, 2026) stayed engaged with no MDPS fault.
 - **The comma holding the wheel past 90° on its own** (rare with the cap) is covered only by the 2-frame cut. That delays a fault by about 0.2 s; it does not prevent it.
 
 **Known limits of the design:**
 - While engaged, the speed floor makes the steering heavier than stock at low speed (the MDPS is shown 51 km/h), except while you take over below 40 km/h (v0.3.16). Not engaged, it is stock (v0.3.17).
 - F4 Panda only, and tied to sunnypilot `1f7233c`. Rebasing onto newer sunnypilot means porting the 29 files and rebuilding the firmware.
 - Safety mode 35 and the speed floor are local to this port. They do not meet upstream openpilot safety policy and would need a different design to be upstreamed.
-- The i40 camera is fitted but unused.
 
 **Help wanted:**
 - Logs from other HG cars with the facelift MDPS.

@@ -2,6 +2,13 @@
 
 Full notes for v0.3.12 to v0.3.17 are in [release-notes/](release-notes/). Earlier versions are described in the `README*.md` and `VALIDATION*.md` files in [dev/](dev/).
 
+## Docs update (Dec 20, 2026)
+
+- **Road test:** v0.3.17 drove 30 minutes up to 130 km/h, engaged the whole drive, with no MDPS faults, CAN errors or disengagements.
+- **120 Ω terminator on the MDPS segment is now a stated requirement.** The MDPS has none inside; without it the isolated segment lost frames, and a single lost MDPS frame ends steering.
+- Removed the old lane-camera hardware notes; no camera is part of this port.
+- No code or firmware change. v0.3.17 stays current.
+
 ## v0.3.17 (Dec 19, 2026): new firmware
 
 - **Brake release no longer disengages.** Route `00000028` (v0.3.16) had two disengagements, both on brake release at about 20 km/h: the ABS brake bit (`0x430`) drops about 50 ms before the engine switch (`0x329`), and the 50 ms agreement limit was crossed twice (91 disagreements of 0–51 ms on the drive). The Panda, the controller and the car state now allow 200 ms. The car state's own 50 ms check was found by the new tests; it would have kept cancelling steering.
@@ -65,7 +72,7 @@ Full notes for v0.3.12 to v0.3.17 are in [release-notes/](release-notes/). Earli
 
 ## v0.3.11: new firmware
 
-- **Camera-free:** the i40 camera is no longer needed or forwarded; the comma generates `0x248` on its own from start-up.
+- **Camera-free:** no lane camera is needed or forwarded; the comma generates `0x248` on its own from start-up.
 - The MDPS speed floors (EMS11 and CLU1, 60 km/h at the time) became permanent.
 
 ## v0.3.8 to v0.3.10

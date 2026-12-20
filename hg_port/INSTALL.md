@@ -8,6 +8,7 @@
 - A Hyundai Azera HG with the **facelift HG MDPS (2016–2017)**, the only MDPS this port has been tested with. It must be wired to its **own CAN segment on Panda CAN2**, with the car network on CAN0 ([README §1](README.md#1-the-car-and-the-hardware)). The original pre-facelift MDPS is untested.
 
   Without that wiring nothing is sent. The Panda sees MDPS frames on the car bus, reports a relay malfunction, and never transmits.
+- A **120 Ω resistor** between CAN-H and CAN-L on the MDPS segment. The MDPS has no terminator inside; without one the segment loses frames and steering drops out ([README §1](README.md#1-the-car-and-the-hardware)).
 - An **original comma three** (internal DOS Panda, STM32F413). The comma 3X and other H7 Pandas are not supported: the port's firmware is F4 only.
 - SSH access to the comma ([comma's SSH guide](https://github.com/commaai/openpilot/wiki/SSH)).
 - About 1 GB free in `/data`.
@@ -61,7 +62,7 @@ This is read-only. It compares every setting, the 29 installed files and the Pan
 2. Turning the wheel yourself pauses steering. It resumes about 0.3 s after you let go, or about 0.5 s below 40 km/h. Below 40 km/h the steering is also light while you steer.
 3. Braking does **not** disengage; this port only steers.
 4. Press LKAS again to disengage.
-5. Steering works from standstill to 160 km/h. More than 90 km/h has not yet been driven.
+5. Steering works from standstill to 160 km/h. It has been driven up to 130 km/h; 130 to 160 km/h has not been driven yet.
 
 ## Gain profiles
 
