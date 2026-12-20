@@ -11,7 +11,7 @@ The checkout root holds the **runtime**: sunnypilot `1f7233c` with the port's 29
 | `opendbc_repo/` | opendbc as in the base, with the HG car port, DBC and safety mode. Source of every `opendbc_repo/...` runtime file. |
 | `host/` | The changed sunnypilot files (`selfdrive/`, `sunnypilot/`, `system/`). Source of those runtime files. |
 | `panda/` | Panda source (sunnypilot panda `7eab6fd` + HG board changes). `panda/board/obj/panda.bin.signed` is the image that ships. |
-| `tests/` | 725 tests (pytest). |
+| `tests/` | 760 tests (pytest). |
 | `payload/`, `manifest.json` | The copies and hashes the tests compare with the sources (kept in sync by `sync_to_root.py`). |
 | `previous_payload/`, `upstream_host/`, `upstream_panda/`, `reference/`, `release_host/` | Earlier and upstream versions the tests compare against. |
 | `bench_stack.py` | The host stack on the bench: car inputs, PID, controller and a native build of the Panda safety mode, frame by frame. |
@@ -31,7 +31,7 @@ cd hg_port/dev
 PYTHONPATH=opendbc_repo:. python3 -m pytest -q
 ```
 
-Expect `725 passed` in about 2 minutes. `dev/pytest.ini` keeps pytest inside `dev/`, because the repository root's `conftest.py` needs libraries that are only built on the device.
+Expect `760 passed` in about 2 minutes. `dev/pytest.ini` keeps pytest inside `dev/`, because the repository root's `conftest.py` needs libraries that are only built on the device.
 
 The tests fall into five groups:
 
@@ -63,7 +63,9 @@ The tests fall into five groups:
    - `BUILDER` in `dev/panda/SConscript` for firmware changes;
    - add an entry to [CHANGELOG.md](CHANGELOG.md).
 
-   A new `BUILD_ID` ignores existing selection records, so testers enable again.
+   Steering is on by default (v0.3.18), so a new `BUILD_ID` needs no re-enabling. It only resets a gain profile chosen with `--profile` to the default.
+
+   Everything pushed to `azera-hg-lateral-beta` reaches installed devices as an update, so push only tested builds there.
 
 When you change a value that exists on both sides (cap, rates, speed limit, standby angle, pause thresholds), change both. The agreement tests catch a mismatch.
 

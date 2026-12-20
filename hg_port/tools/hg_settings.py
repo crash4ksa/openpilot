@@ -4,7 +4,7 @@
   python3 /data/openpilot/hg_port/tools/hg_settings.py
 
 Read only: changes no file or parameter, sends no CAN, opens no Panda connection.
-Each value is compared with the v0.3.17 settings ("OK", or "CHANGED" with the
+Each value is compared with the v0.3.18 settings ("OK", or "CHANGED" with the
 expected value). Installed files are compared with hg_port/manifest.json in the
 checkout, or with a recovery package folder (/data/hg-0*) for the same build. The live part needs openpilot running (ignition on) and waits
 up to 3 seconds for it.
@@ -31,7 +31,7 @@ PARAMS = DATA / "params/d"
 
 FW_0317 = "c8c216451f11b6e0e8a544426c07efc320a27fb84925b5935c6ddb57543a05e7"
 FW_KNOWN = {
-  FW_0317: "v0.3.17 as shipped",
+  FW_0317: "v0.3.17 as shipped",  # v0.3.18 changes no firmware
   "e191c7a13ae1e11ee82a8ef5167155e39fa774cdda1e367b5cc485b59c764ac7": "v0.3.16",
   "644a2818b59d11a3042c613b10248001c6290d03bc4a160ebe6192ef29abf4c7": "v0.3.15",
   "02f2cbd05e7bd0dabbb051202117588c2a8183c628c29a573efa6b05c5d4450b": "v0.3.14",
@@ -101,6 +101,18 @@ def selection(build):
   return sel if isinstance(sel, dict) and sel.get("build_id") == build else {}
 
 
+def steering_enabled():
+  # Same rule as selection.beta_selected() (v0.3.18): no record = on by default;
+  # a record enables steering only with "enabled": true, from any build.
+  if not SELECTION.exists():
+    return True
+  try:
+    sel = json.loads(SELECTION.read_text())
+  except (OSError, ValueError):
+    return False
+  return isinstance(sel, dict) and sel.get("enabled") is True
+
+
 def install(cfg_build):
   print("Install")
   pkgs = [ROOT / "hg_port"] + sorted((p for p in DATA.glob("hg-0*") if (p / "manifest.json").is_file()), reverse=True)
@@ -115,7 +127,7 @@ def install(cfg_build):
   if JOURNAL.is_file():
     j = json.loads(JOURNAL.read_text())
     row("install state", f"{j.get('phase')} ({j.get('build_id', '?')})")
-  row("comma build", str(cfg_build), "HG-LATERAL-BETA-0.3.17")
+  row("comma build", str(cfg_build), "HG-LATERAL-BETA-0.3.18")
   if m:
     bad = [e["path"] for e in m["files"] if not (ROOT / e["path"]).is_file() or sha(ROOT / e["path"]) != e["after_sha256"]]
     name = "hg_port/manifest.json" if pkg.name == "hg_port" else pkg.name
@@ -125,7 +137,7 @@ def install(cfg_build):
   else:
     print("  installed files    (no manifest for this build found, not compared)")
   sel = selection(cfg_build)
-  row("steering", "enabled" if sel.get("enabled") else "not enabled (read only)", "enabled")
+  row("steering", "enabled" if steering_enabled() else "turned off (read only; hg_enable.py --enable)", "enabled")
   return sel
 
 
@@ -286,9 +298,9 @@ def main():
     print("  (live part timed out; the sections above are complete)")
   print()
   if changed:
-    print("RESULT: differs from the expected v0.3.17 settings in: " + ", ".join(changed))
+    print("RESULT: differs from the expected v0.3.18 settings in: " + ", ".join(changed))
   else:
-    print("RESULT: everything matches the expected v0.3.17 settings.")
+    print("RESULT: everything matches the expected v0.3.18 settings.")
   return 0
 
 

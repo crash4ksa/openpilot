@@ -6,17 +6,17 @@
   python3 /data/openpilot/hg_port/tools/hg_enable.py --disable      then: sudo reboot
   python3 /data/openpilot/hg_port/tools/hg_enable.py --profile B    then: sudo reboot
 
-The car port starts in read-only (dashcam) mode until a selection record names
-this build: /data/azera-hg-beta-state/selection.json. The recovery package's
-restore.py writes that record too, but it refuses a git checkout because it
-pins the package's exact base commit; this tool is the git-install equivalent.
+Since v0.3.18 steering is on by default: a fresh install (including a link
+install with installer.comma.ai) needs none of this. The record in
+/data/azera-hg-beta-state/selection.json only turns it off (--disable) or
+picks a gain profile (--profile, for this build only).
 
---enable first runs the same parked-car and Panda checks as the package
-(device_guard.py: F4 firmware loaded, HG read-only identification, P + brake,
-healthy CAN). It sends no CAN. --disable and --profile never block. The
-selection is read once at the next start, so reboot while parked. --disable
-does not stop torque that is being applied right now: cancel with the LKAS
-button first.
+--enable is needed only after --disable. It first runs the same parked-car and
+Panda checks as the package (device_guard.py: F4 firmware loaded, HG read-only
+identification, P + brake, healthy CAN). It sends no CAN. --disable and
+--profile never block. The selection is read once at the next start, so reboot
+while parked. --disable does not stop torque that is being applied right now:
+cancel with the LKAS button first.
 """
 import argparse
 import ast
@@ -40,12 +40,26 @@ def constant(path, name):
   raise RuntimeError(f"{name} not found in {path}")
 
 
-def read_record(build):
+def read_raw():
+  """The stored record: None when there is no file, {} when it can't be read."""
+  if not SELECTION.exists():
+    return None
   try:
-    value = json.loads(SELECTION.read_text()) if SELECTION.is_file() else {}
-  except ValueError:
-    value = {}
-  return value if isinstance(value, dict) and value.get("build_id") == build else {}
+    value = json.loads(SELECTION.read_text())
+  except (OSError, ValueError):
+    return {}
+  return value if isinstance(value, dict) else {}
+
+
+def enabled_now(raw):
+  # Same rule as selection.beta_selected(): no record = on (v0.3.18 default);
+  # a record turns steering on only with "enabled": true.
+  return True if raw is None else raw.get("enabled") is True
+
+
+def read_record(build):
+  raw = read_raw()
+  return raw if raw and raw.get("build_id") == build else {}
 
 
 def write_record(record):
@@ -76,18 +90,24 @@ def main():
   build = constant(HG / "selection.py", "BUILD_ID")
   profiles = constant(HG / "beta_config.py", "GAIN_PROFILES")
   default = constant(HG / "beta_config.py", "DEFAULT_GAIN_PROFILE")
+  raw = read_raw()
   record = read_record(build)
+  on = enabled_now(raw)
 
   if a.status:
     print(f"build {build}; record {SELECTION}:")
-    print(json.dumps(record, indent=2, sort_keys=True) if record else "  none for this build (read-only mode)")
+    print(json.dumps(raw, indent=2, sort_keys=True) if raw is not None else "  none (steering on by default)")
+    print(f"steering at next start: {'enabled' if on else 'read-only'}")
     print(f"gain profile at next start: {record.get('gain_profile') or default + ' (default)'}")
     return
 
-  new = {"build_id": build, "enabled": bool(record.get("enabled", False))}
+  new = {"build_id": build, "enabled": on}
   if record.get("gain_profile") in profiles:
     new["gain_profile"] = record["gain_profile"]
 
+  if a.enable and on:
+    print(f"Steering is already enabled (build {build}); nothing to do.")
+    return
   if a.enable:
     guard = Path(__file__).resolve().parent / "device_guard.py"
     r = subprocess.run([sys.executable, str(guard), "--root", str(ROOT), "--action", "enable"])

@@ -1,6 +1,15 @@
 # Version history
 
-Full notes for v0.3.12 to v0.3.17 are in [release-notes/](release-notes/). Earlier versions are described in the `README*.md` and `VALIDATION*.md` files in [dev/](dev/).
+Full notes for v0.3.12 to v0.3.18 are in [release-notes/](release-notes/). Earlier versions are described in the `README*.md` and `VALIDATION*.md` files in [dev/](dev/).
+
+## v0.3.18 (Dec 20, 2026): install by link, steering on by default
+
+- **Install by link, no SSH.** At setup choose Custom Software and type `crash4ksa/azera-hg-lateral-beta`. The comma installer clones `github.com/crash4ksa/openpilot`, so the repository is now named `openpilot` (the old `crash4ksa/sunnypilot` address redirects).
+- **Steering is on by default.** With no selection record the car comes up as the lateral beta, not read-only. `hg_enable.py --disable` still turns it off; a record that is not `"enabled": true`, or one that can't be read, keeps it read-only. A record with `"enabled": true` from an earlier build counts too.
+- Arming is unchanged: steering still needs the physical LKAS press, and the Panda still refuses to transmit without healthy MDPS feedback on the isolated bus.
+- `hg_enable.py`: `--enable` on an already enabled car does nothing (it is needed only after `--disable`); `--profile` no longer writes a disabled record on a fresh install; `--status` shows the state the next start will use. `hg_settings.py` follows the same rule.
+- **No firmware change:** the Panda image is still `HG-BETA384-v0.3.17` (sha256 `c8c21645…43a05e7`).
+- **Tests:** 35 new tests (760 in total) for the selection rule and both tools; four weakened versions of the rule were each caught.
 
 ## Docs update (Dec 20, 2026)
 

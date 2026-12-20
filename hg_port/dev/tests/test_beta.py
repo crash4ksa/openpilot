@@ -166,14 +166,16 @@ def test_held_lkas_at_start_does_not_engage(stack):
   assert not tick(stack, 10, button=False)["c_controls_allowed"]
   assert tick(stack, 11, button=True)["c_controls_allowed"]
 
-def test_live_selection_requires_explicit_record_and_intercepted_buses(monkeypatch, tmp_path):
+def test_live_selection_on_by_default_and_intercepted_buses(monkeypatch, tmp_path):
   import json
   from opendbc.car.hyundai_hg.selection import beta_selected, BUILD_ID
   from opendbc.car.hyundai_hg.fingerprint import fingerprint_read_only
   path = tmp_path / "selection.json"
+  assert beta_selected(path)  # 0.3.18: no record = on by default
+  path.write_text(json.dumps({"build_id": BUILD_ID, "enabled": False}))
   assert not beta_selected(path)
   path.write_text(json.dumps({"build_id": "wrong", "enabled": True}))
-  assert not beta_selected(path)
+  assert beta_selected(path)  # 0.3.18: "enabled": true counts from any build
   path.write_text(json.dumps({"build_id": BUILD_ID, "enabled": True}))
   assert beta_selected(path)
   monkeypatch.setattr("opendbc.car.hyundai_hg.fingerprint.beta_selected", lambda: beta_selected(path))

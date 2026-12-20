@@ -88,7 +88,7 @@ def test_beta_selection_unchanged_by_profile(tmp_path):
   path = tmp_path / "selection.json"
   for record, selected in (({"build_id": selection.BUILD_ID, "enabled": True, "gain_profile": "B"}, True),
                            ({"build_id": selection.BUILD_ID, "enabled": False, "gain_profile": "B"}, False),
-                           ({"build_id": "HG-LATERAL-BETA-0.3.11", "enabled": True}, False),
+                           ({"build_id": "HG-LATERAL-BETA-0.3.11", "enabled": True}, True),  # 0.3.18: any build
                            ({"build_id": selection.BUILD_ID, "enabled": "yes"}, False)):
     path.write_text(json.dumps(record))
     assert selection.beta_selected(path) is selected

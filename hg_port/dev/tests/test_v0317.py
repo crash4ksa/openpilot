@@ -75,7 +75,7 @@ def press(k, at=5):
 
 def test_config_and_firmware_agree():
   text = HEADER.read_text()
-  assert selection.BUILD_ID == "HG-LATERAL-BETA-0.3.17"
+  assert selection.BUILD_ID.startswith("HG-LATERAL-BETA-0.3.")  # 0.3.18 keeps this firmware
   assert 'HG-BETA384-v0.3.17' in (ROOT / "panda/SConscript").read_text()
   assert cfg.MDPS_SPEED_FLOOR_ONLY_WHILE_ENGAGED and cfg.ARM_SETTLE_MAX_KPH == 55. and cfg.BRAKE_DISAGREE_S == .2
   assert "#define HG_BRAKE_DISAGREE_US 200000U" in text and hg_controller.BRAKE_DISAGREE_US == 200_000

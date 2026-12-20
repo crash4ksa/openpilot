@@ -7,7 +7,8 @@ This branch (`azera-hg-lateral-beta`) is sunnypilot v0.10.1 `staging-tici` with 
 
 | | |
 |---|---|
-| Version | **v0.3.17** (see [CHANGELOG.md](CHANGELOG.md)) |
+| Version | **v0.3.18** (see [CHANGELOG.md](CHANGELOG.md)) |
+| Install | Custom Software link `crash4ksa/azera-hg-lateral-beta` at setup, no SSH ([INSTALL.md](INSTALL.md)) |
 | Base | sunnypilot v0.10.1 `staging-tici`, commit `1f7233c` (a prebuilt release branch) |
 | Device | original **comma three** with the internal **DOS Panda (STM32F413, "F4")**, AGNOS 12.8 |
 | Not supported | comma 3X / any H7 Panda, other sunnypilot versions, other HG cars without testing |
@@ -83,7 +84,7 @@ Everything runs at 100 Hz (one `0x248` frame every 10 ms). Both the comma and th
 
 **Engaging, step by step:**
 
-1. **Start-up.** sunnypilot identifies the car passively from CAN traffic: no VIN or firmware queries, nothing sent. Without a selection record the car is `HYUNDAI_AZERA_HG_READ_ONLY` (dashcam). With the beta selected (`hg_enable.py --enable` or the package's `restore.py --enable`) it becomes `HYUNDAI_AZERA_HG_LATERAL_BETA`.
+1. **Start-up.** sunnypilot identifies the car passively from CAN traffic: no VIN or firmware queries, nothing sent. It becomes `HYUNDAI_AZERA_HG_LATERAL_BETA`: since v0.3.18 steering is on by default, so a link install needs no extra step. A selection record that is not `"enabled": true` (written by `hg_enable.py --disable`) keeps it `HYUNDAI_AZERA_HG_READ_ONLY` (dashcam), and so does an unreadable record.
 2. **Neutral frames.** As soon as the car's own inputs are valid, the comma sends `0x248` with zero torque and the request bit off. The MDPS needs that stream before it reports normally.
 3. **Arming: the physical LKAS button.** A press (rising edge of `0x050` bit 28) toggles arming, but only when every input is ready. The comma and the Panda watch the same button independently. Ready means:
    - all ten watched messages are fresh, with valid checksums and counters;
@@ -269,7 +270,7 @@ State 2 ("steering") is allowed only while a request is actually live.
 
 | File | Role |
 |---|---|
-| `fingerprint.py` | Passive detection from the CAN0 signature (`0x316`, `0x4B0`, `0x329`, `0x430`, `0x59B`, `0x4F0`, `0x050`, `0x690`, plus a valid `0x2B0`). Chooses read-only or beta from the selection record. No VIN or firmware queries; `car_helpers.py` hands over to it for this build. |
+| `fingerprint.py` | Passive detection from the CAN0 signature (`0x316`, `0x4B0`, `0x329`, `0x430`, `0x59B`, `0x4F0`, `0x050`, `0x690`, plus a valid `0x2B0`). Beta by default; read-only when a selection record turns it off. No VIN or firmware queries; `car_helpers.py` hands over to it for this build. |
 | `selection.py` | Reads `/data/azera-hg-beta-state/selection.json`: `{"build_id": ..., "enabled": true, "gain_profile": "B"}`. A record from another build is ignored (read-only). |
 | `values.py` | The two car identities, buses (car 0, MDPS 2), signatures, and `HGRxRouter`, which presents isolated-MDPS frames to the parser as if on bus 0 and picks one angle-sensor source. |
 | `carstate.py` | Decodes the DBC into `CarState`. Turns arming edges into enable/cancel button events. Holds an unknown gear for 0.5 s. Uses the driver pause as `steeringPressed`. |

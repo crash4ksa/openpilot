@@ -58,7 +58,7 @@
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/fingerprint.py",
       "before_sha256": "5e48612c5d07fba999f048af76a957b151333ef8e8cd679dc30587fd439aa335",
-      "after_sha256": "bc9be85cfe438d2a80d20a1a71c13be0774b4b544b57fa56ad915d123f96014f"
+      "after_sha256": "a0d2c6e6b1dad35ef52217a28caef18b4d5675c1920c04a2ea6f9cd36dd3e56b"
     },
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/hg_controller.py",
@@ -73,7 +73,7 @@
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/selection.py",
       "before_sha256": null,
-      "after_sha256": "db4948c6318c49d25c6c5d4227f3478a7559d7b1f5efb38171b6b0d479c07b99"
+      "after_sha256": "9319fce4cd18c92ed1136b9768252f6a8374fb8ed05698ecbcf7d11c0bb21d84"
     },
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/values.py",

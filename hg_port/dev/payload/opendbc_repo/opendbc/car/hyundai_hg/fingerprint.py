@@ -1,7 +1,8 @@
 """Passive HG discovery independent of camera and initial MDPS responses.
 
 This is a protocol signature, not an OEM hardware/firmware identification.
-Explicit build selection is still required. No diagnostic TX or forced match.
+The lateral beta is on by default since 0.3.18; a selection record that is not
+"enabled": true keeps the car read-only (selection.py). No diagnostic TX or forced match.
 """
 from opendbc.car import gen_empty_fingerprint, structs
 from opendbc.car.carlog import carlog

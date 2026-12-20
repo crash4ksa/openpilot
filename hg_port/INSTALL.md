@@ -13,34 +13,50 @@
 - SSH access to the comma ([comma's SSH guide](https://github.com/commaai/openpilot/wiki/SSH)).
 - About 1 GB free in `/data`.
 
-## Install from this branch (git)
+## Install with a link (no SSH)
 
-On the comma, over SSH, parked:
+This works on a fresh install, or after uninstalling the current software.
+
+1. On the comma: **Settings → Software → Uninstall**, or a factory reset. After the reboot, choose **Custom Software** at setup.
+2. Type the link exactly (it is case-sensitive):
+
+   ```
+   crash4ksa/azera-hg-lateral-beta
+   ```
+
+   The setup screen expands it to `installer.comma.ai/crash4ksa/azera-hg-lateral-beta`; typing the full link works too.
+3. The device downloads the branch and reboots. On the first start:
+   - **AGNOS.** sunnypilot v0.10.1 expects AGNOS 12.8. If the device runs another version, it updates first, as any sunnypilot install does.
+   - **Firmware.** pandad flashes the HG Panda firmware. That start is slower; this is expected.
+4. **Steering is on by default** (since v0.3.18). There is nothing to enable: go to [Driving](#driving).
+
+The comma installer always clones `github.com/<user>/openpilot`, which is why this port's repository is named `openpilot`.
+
+## Install over SSH (git)
+
+The same install by hand. On the comma, over SSH, parked:
 
 ```bash
 cd /data
 mv openpilot openpilot-backup-$(date +%Y%m%d)   # keeps your current install
-git clone --depth 1 -b azera-hg-lateral-beta https://github.com/crash4ksa/sunnypilot.git openpilot
+git clone --depth 1 -b azera-hg-lateral-beta https://github.com/crash4ksa/openpilot.git openpilot
 sudo reboot
 ```
 
-This branch is a prebuilt release (the `prebuilt` file is present), so nothing is compiled on the device.
+This branch is a prebuilt release (the `prebuilt` file is present), so nothing is compiled on the device. Steering is on by default here too.
 
-- **AGNOS.** sunnypilot v0.10.1 expects AGNOS 12.8. If the device runs another AGNOS version, the first boot updates it, as any sunnypilot install does.
-- **Firmware.** On the first start pandad flashes the HG Panda firmware. That start is slower; this is expected.
+## Turn steering off, or back on
 
-The car first comes up in **read-only (dashcam) mode**. That is intended.
-
-## Enable steering
-
-With the engine running, gear in P, the brake held, LKAS off, and the road view on screen:
+Steering stays off only while a selection record says so (`/data/azera-hg-beta-state/selection.json`). Over SSH, parked:
 
 ```bash
-python3 /data/openpilot/hg_port/tools/hg_enable.py --enable
+python3 /data/openpilot/hg_port/tools/hg_enable.py --disable    # read-only (dashcam) from the next start
+python3 /data/openpilot/hg_port/tools/hg_enable.py --enable     # steering again; only needed after --disable
+python3 /data/openpilot/hg_port/tools/hg_enable.py --status     # what the next start will use
 sudo reboot
 ```
 
-`--enable` first checks the following, and sends no CAN:
+`--enable` first checks the following, with the engine running, gear in P, the brake held and LKAS off. It sends no CAN:
 - the Panda runs the HG firmware;
 - the car was identified as the HG in read-only mode;
 - P and the brake read correctly;
@@ -48,13 +64,17 @@ sudo reboot
 
 If a check fails it tells you which one; fix it and run it again.
 
+## Updates
+
+An install by link or by git follows the `azera-hg-lateral-beta` branch, like any openpilot install. Whatever is pushed to that branch reaches installed devices as a software update. A gain profile chosen with `--profile` applies to its own version only; after an update the default (B) is used until you set it again.
+
 ## Check the settings
 
 ```bash
 python3 /data/openpilot/hg_port/tools/hg_settings.py
 ```
 
-This is read-only. It compares every setting, the 29 installed files and the Panda firmware with the expected v0.3.17 values. With the ignition on, it also shows what openpilot actually loaded. The last line should read `RESULT: everything matches the expected v0.3.17 settings.`
+This is read-only. It compares every setting, the 29 installed files and the Panda firmware with the expected v0.3.18 values. With the ignition on, it also shows what openpilot actually loaded. The last line should read `RESULT: everything matches the expected v0.3.18 settings.`
 
 ## Driving
 
