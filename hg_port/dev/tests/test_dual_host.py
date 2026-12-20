@@ -185,7 +185,14 @@ def test_no_lkas_to_spas_during_a_driver_override():
   all_accepted(d.rows)
 
 
-def test_spas_override_uses_request_2_and_resumes():
+def test_spas_override_uses_request_2_and_resumes(monkeypatch, tmp_path):
+  # 0.4.2: following the hand is the default (tests/test_v042.py); the v0.4.1
+  # exit with request 2 stays available as "spas_override": "exit".
+  import json
+  from opendbc.car.hyundai_hg import selection
+  path = tmp_path / "selection.json"
+  path.write_text(json.dumps({"enabled": True, "spas_override": "exit"}))
+  monkeypatch.setattr(selection, "selection_path", lambda: path)
   d = Drive()
   d.run([0.] * 250)
   d.press(0.)

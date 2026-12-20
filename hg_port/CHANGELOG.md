@@ -1,6 +1,14 @@
 # Version history
 
-Full notes for v0.3.12 to v0.4.1 are in [release-notes/](release-notes/). Earlier versions are described in the `README*.md` and `VALIDATION*.md` files in [dev/](dev/).
+Full notes for v0.3.12 to v0.4.2 are in [release-notes/](release-notes/). Earlier versions are described in the `README*.md` and `VALIDATION*.md` files in [dev/](dev/).
+
+## v0.4.2 (Dec 21, 2026): SPAS follows your hand instead of letting go
+
+- **Driver override in SPAS stays in state 5.** The comma commands the wheel's measured angle plus up to 4° in the direction of your torque, so the MDPS helps your hand. There is no 0.5 s hold, and steering resumes after you let go without a new handshake.
+- 0x392 driver counts are positive when turning left (99–100 % of samples, Dec 16 SPAS log).
+- **New Panda firmware** `HG-DUAL-SPAS-LKAS-v0.4.2` (sha256 `14595c60…d2c162fad`). During its driver pause it accepts request 5 within 0.5° of the wheel, or up to 5° ahead only toward a confirmed torque. It is pinned to the wheel and cannot move it alone. Everything else is unchanged.
+- `hg_enable.py --spas-override exit|follow` switches back to the v0.4.1 exit (request 2) and back again, without reinstalling. Follow is the default.
+- **Tests:** 909 (24 new). 10 deliberately broken versions: 9 caught, and 1 changes nothing because a second rule refuses the same frames. Not driven yet.
 
 ## Branch names (Dec 20, 2026): `-tici`
 

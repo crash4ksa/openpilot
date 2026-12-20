@@ -84,6 +84,25 @@ COMMAND_ACCEL = 3000
 # firmware accepts 2, 3 or 7 as the pause's cancellation.
 PAUSE_EXIT_US = 100_000
 PAUSE_EXIT_STATE = 2
+# --- Following the driver's hand (0.4.2, default) -----------------------------
+# Instead of leaving state 5 when the driver steers (which holds the wheel for
+# about 0.5 s), keep request 5 and command the wheel's own measured angle plus a
+# lead in the direction of the driver's torque, so the MDPS helps the hand
+# instead of holding against it. When the hand comes off, steering resumes from
+# where the wheel is, with the usual 0.5 s ramp and no new handshake.
+# 0x392 driver counts are positive when turning left (angle increasing): 99-100 %
+# of samples on the Dec 16 SPAS log with the MDPS not steering.
+# lead (0.1 deg) = (|x0+x1+x3+x4| - FOLLOW_MIN_SUM4) * FOLLOW_GAIN_NUM // FOLLOW_GAIN_DEN,
+# at most FOLLOW_LEAD, in the direction of the torque; none below FOLLOW_MIN_SUM4.
+# 2 Nm held (sum4 = 800) leads about 4 deg. Panda (hyundai_hg.h): up to 5 deg in
+# the torque's direction once |sum4| >= 160, otherwise 0.5 deg either way.
+# selection.json "spas_override": "exit" (hg_enable.py --spas-override exit)
+# returns to the v0.4.1 exit (request 2).
+FOLLOW_MIN_SUM4 = 240
+FOLLOW_GAIN_NUM = 1
+FOLLOW_GAIN_DEN = 14
+FOLLOW_LEAD = 40                # 4 deg
+FOLLOW_MAX_ANGLE = 5600         # past 560 deg (stops at 590-610) the exit is used
 # --- Arming and host timing (0.4.5) -----------------------------------------
 # MDPS feedback must have rested in 2, 3 or 7 this long before LKAS arms.
 ARM_STABLE_US = 500_000

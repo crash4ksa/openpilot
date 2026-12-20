@@ -1,0 +1,19 @@
+Mutation checks, v0.4.2 (Dec 21, 2026): SPAS follows the driver's hand
+
+Each line: one deliberate break, applied alone (each variant compiles), then tests/test_v042.py,
+tests/test_dual_host.py and tests/test_dual_firmware.py with -x and the static band check deselected.
+F = Panda firmware, H = comma side.
+
+CAUGHT  F13 lead accepted against the torque  tests/test_v042.py::test_follow_band[-2.0-300-False] - assert (True is...
+CAUGHT  F14 lead accepted without torque  tests/test_v042.py::test_weak_torque_gives_no_lead[30] - assert (not T...
+CAUGHT  F15 lead up to 50 deg  tests/test_v042.py::test_follow_band[5.1-300-False] - assert (True is ...
+CAUGHT  F16 follow without a driver pause  tests/test_v042.py::test_without_a_pause_the_envelope_and_slew_rules_apply
+MISSED  F17 follow with the MDPS out of 5  
+CAUGHT  F18 follow frames rejected in the pause  tests/test_v042.py::test_follow_frames_track_the_hand_and_stay_armed[1]
+CAUGHT  H17 host lead against the torque  tests/test_v042.py::test_host_follows_the_hand_in_state_5_and_resumes_at_once[1]
+CAUGHT  H18 host never follows  tests/test_v042.py::test_host_follows_the_hand_in_state_5_and_resumes_at_once[1]
+CAUGHT  H19 host leads without a dead band  tests/test_v042.py::test_host_lead_follows_the_torque_and_has_a_dead_band
+CAUGHT  H20 exit setting ignored  tests/test_v042.py::test_host_exit_mode_uses_request_2 - AssertionErro...
+
+F17 changes nothing: the handshake phase check also refuses request 5 unless the MDPS reports 4 or 5,
+so the follow rule's own 'MDPS in 5' condition is a second guard (test_follow_needs_the_mdps_in_5).

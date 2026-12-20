@@ -17,7 +17,7 @@ healthy MDPS feedback on the isolated bus.
 import json
 from pathlib import Path
 
-BUILD_ID = "HG-DUAL-SPAS-LKAS-0.4.1"
+BUILD_ID = "HG-DUAL-SPAS-LKAS-0.4.2"
 ENABLED_BY_DEFAULT = True
 
 _MISSING = object()
@@ -46,6 +46,12 @@ def beta_selected(path=None):
   if data is _MISSING:
     return ENABLED_BY_DEFAULT
   return isinstance(data, dict) and data.get("enabled") is True
+
+def spas_override(path=None):
+  """0.4.2: what SPAS does while the driver steers: "follow" (default) or "exit"
+  (request 2, as v0.4.1). Set with `hg_enable.py --spas-override`; any build."""
+  data = _load(path)
+  return "exit" if isinstance(data, dict) and data.get("spas_override") == "exit" else "follow"
 
 def selected_gain_profile(path=None):
   """Profile name stored by `hg_enable.py --profile` for this build, or None.

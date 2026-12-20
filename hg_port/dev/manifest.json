@@ -73,7 +73,7 @@
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/selection.py",
       "before_sha256": null,
-      "after_sha256": "7266ec9fce30557cbd6bf0fdf39b60cbeb2f06f2d1e18064c27c01d788347e5f"
+      "after_sha256": "ae34ee8e61a3924934db2eeb2fde3eeeec0e3397ac75d80ab20f8ec11987bc47"
     },
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/values.py",
@@ -88,7 +88,7 @@
     {
       "path": "opendbc_repo/opendbc/safety/modes/hyundai_hg.h",
       "before_sha256": "4516cd5bf3f7423755f8ee343d2f6fe7c951330cfed781d090f43b7a6b7bc268",
-      "after_sha256": "454cf9b3ffda67438d7d42f069c76e0e12fda59fefad5ffe1f937dec35d6a659"
+      "after_sha256": "53e24583b804fec7c5304c269b5a446ff6366d779b52103e8dbd328bfd8187b6"
     },
     {
       "path": "opendbc_repo/opendbc/safety/safety.h",
@@ -98,7 +98,7 @@
     {
       "path": "panda/board/obj/panda.bin.signed",
       "before_sha256": "f73f4a4ed0d9b26a5d9f5b88b49fe45febc14a980f84279a976f1e68af3dd9e4",
-      "after_sha256": "d7c9885020ecb50a29d27adf07f186fb251f5e74f5ca75168416669d988500c8"
+      "after_sha256": "14595c60aa74fc8ee4ed59243d4c7fd7544c7209ab590422708b22ed2c162fad"
     },
     {
       "path": "selfdrive/car/car_specific.py",
@@ -167,11 +167,11 @@
     "selfdrive/controls/lib/latcontrol.py": "89aed3bd9e8bf3a3180ddc5156f4fb7c2fb94ddb419d73d1b36c8556ca208181"
   },
   "firmware": {
-    "sha256": "d7c9885020ecb50a29d27adf07f186fb251f5e74f5ca75168416669d988500c8",
-    "bytes": 77144,
+    "sha256": "14595c60aa74fc8ee4ed59243d4c7fd7544c7209ab590422708b22ed2c162fad",
+    "bytes": 77372,
     "debug_rsa_n": "0xbde3c967468e31e3845ded8f1b40030be1a2830b85d1c7de7c7c757c2baf856c268fd59e36536917d32ca06a4d0b8e80eeb6980e6e6187640f88cf71de503e951a3affb5e376e2f3e4f80f79711b23b7cae098643de8736368d82347e825d45f57c458a63338abf365e99757a44ee7893576bb89ae47547d6715d8a4b0e28719",
     "debug_rsa_e": 65537,
-    "version": "HG-DUAL-SPAS-LKAS-v0.4.1-unknown-DEBUG"
+    "version": "HG-DUAL-SPAS-LKAS-v0.4.2-unknown-DEBUG"
   },
   "limits": {
     "max_torque_counts": 384,

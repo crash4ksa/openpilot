@@ -5,6 +5,7 @@
   python3 /data/openpilot/hg_port/tools/hg_enable.py --enable       then: sudo reboot
   python3 /data/openpilot/hg_port/tools/hg_enable.py --disable      then: sudo reboot
   python3 /data/openpilot/hg_port/tools/hg_enable.py --profile B    then: sudo reboot
+  python3 /data/openpilot/hg_port/tools/hg_enable.py --spas-override exit|follow   then: sudo reboot
 
 Since v0.3.18 steering is on by default: a fresh install (including a link
 install with installer.comma.ai) needs none of this. The record in
@@ -83,6 +84,8 @@ def main():
   g.add_argument("--enable", action="store_true", help="select the lateral beta for the next start")
   g.add_argument("--disable", action="store_true", help="select read-only mode for the next start")
   g.add_argument("--profile", help="gain profile for the next start (v0311, A, B, C)")
+  g.add_argument("--spas-override", choices=("follow", "exit"),
+                 help="dual port: SPAS follows your hand while you steer (default), or exits with request 2")
   a = p.parse_args()
 
   if not (HG / "selection.py").is_file():
@@ -99,11 +102,14 @@ def main():
     print(json.dumps(raw, indent=2, sort_keys=True) if raw is not None else "  none (steering on by default)")
     print(f"steering at next start: {'enabled' if on else 'read-only'}")
     print(f"gain profile at next start: {record.get('gain_profile') or default + ' (default)'}")
+    print(f"SPAS override at next start: {(raw or {}).get('spas_override') or 'follow (default)'}")
     return
 
   new = {"build_id": build, "enabled": on}
   if record.get("gain_profile") in profiles:
     new["gain_profile"] = record["gain_profile"]
+  if (raw or {}).get("spas_override") in ("follow", "exit"):
+    new["spas_override"] = raw["spas_override"]
 
   if a.enable and on:
     print(f"Steering is already enabled (build {build}); nothing to do.")
@@ -120,6 +126,8 @@ def main():
     if a.profile not in profiles:
       sys.exit(f"ERROR: unknown profile {a.profile}; choose from {', '.join(profiles)}")
     new["gain_profile"] = a.profile
+  elif a.spas_override is not None:
+    new["spas_override"] = a.spas_override
 
   write_record(new)
   state = "BETA" if new["enabled"] else "READ_ONLY"

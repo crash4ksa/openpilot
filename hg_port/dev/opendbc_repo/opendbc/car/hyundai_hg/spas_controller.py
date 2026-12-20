@@ -13,6 +13,7 @@ from collections import deque
 from dataclasses import dataclass
 import math
 from opendbc.car.hyundai_hg import spas_config as cfg
+from opendbc.car.hyundai_hg.selection import spas_override
 from opendbc.car.hyundai_hg.values import MDPS_BUS
 
 PERIOD_US = 20_000
@@ -124,6 +125,10 @@ class Controller:
     # 3 (0.4.6) or 7 (as 0.4.5): request that takes the MDPS out of state 5
     # when the driver takes the wheel. Read once; changing it needs a reboot.
     self.pause_exit_state = cfg.PAUSE_EXIT_STATE  # dual: request 2, the owner's choice
+    # 0.4.2: follow the driver's hand in state 5 instead of exiting (spas_config).
+    self.follow_override = spas_override() == "follow"
+    self.following = False
+    self.follow_frames = 0
     # dual: the coordinator owns the LKAS-button latch and sets self.armed.
     self.latch_external = False
     self.exit_since = None
@@ -280,6 +285,17 @@ class Controller:
     self.stall_since = None
     self.lead_limited = False
     self.last_active = False
+
+  def follow_target(self):
+    """0.4.2: the wheel's angle plus a lead in the direction of the driver's
+    torque (0.1 deg; see spas_config FOLLOW_*)."""
+    measured = round(self.measured_angle() * 10)
+    s4 = self.driver_sum4
+    lead = 0
+    if abs(s4) >= cfg.FOLLOW_MIN_SUM4:
+      lead = min(cfg.FOLLOW_LEAD, (abs(s4) - cfg.FOLLOW_MIN_SUM4) * cfg.FOLLOW_GAIN_NUM // cfg.FOLLOW_GAIN_DEN)
+    target = measured + (lead if s4 > 0 else -lead)
+    return max(-cfg.FOLLOW_MAX_ANGLE, min(cfg.FOLLOW_MAX_ANGLE, target))
 
   def measured_angle(self):
     data = self.samples.get((0, 0x2B0))
@@ -470,6 +486,19 @@ class Controller:
       if state == 5 and self.feedback_state != 5 and previous_state == 5 and now_us-self.command_since > 2_000_000:
         self.disarm("active_ack_timeout")
         state = 7
+    elif (self.follow_override and self.armed and self.driver_paused and not handover and controls_enabled and
+          previous_state == 5 and self.feedback_state == 5 and
+          abs(self.measured_angle() * 10) < cfg.FOLLOW_MAX_ANGLE):
+      # 0.4.2: follow the hand. Stay in 5, pinned to the wheel; the slew and
+      # comeback ramp start again from here when the hand comes off.
+      state, angle = 5, self.follow_target() / 10
+      self.following = True
+      self.follow_frames += 1
+      self.slew_credit = 0
+      self.ramp_since = None
+      self.command_speed = self.command_direction = self.rate_limit = 0
+      self.stall_since = None
+      self.lead_limited = False
     elif handover and (self.feedback_state in (3, 4, 5, 7) or previous_state in (3, 4, 5, 7)):
       # dual: leaving SPAS for LKAS (or waiting after LKAS): 7 until the MDPS
       # has left 3..5, and never 2 after 7 (the Panda drops the latch on that).
@@ -498,6 +527,8 @@ class Controller:
         return []
     if not exiting:
       self.exit_since = None
+    if state != 5 or not self.driver_paused or requested:
+      self.following = False
     if state != previous_state:
       self.command_since = now_us
     if state != 5:
@@ -509,7 +540,7 @@ class Controller:
     self.last_angle, self.last_command_state = angle, state
     self.last_active = self.armed and state == 5 and self.feedback_state == 5 and not self.paused
     if self.armed:
-      self.reason = "driver_pause" if self.driver_paused else ("active" if self.last_active else f"handshake_request_{state}_feedback_{self.feedback_state}")
+      self.reason = ("driver_follow" if self.following else "driver_pause") if self.driver_paused else ("active" if self.last_active else f"handshake_request_{state}_feedback_{self.feedback_state}")
     self.last_step, self.tx_started = now_us, True
     self.next_due = max((self.next_due or now_us)+PERIOD_US, now_us+cfg.HOST_MIN_INTERVAL_US)
     frames = [Frame(0x390, pack_spas(state, self.last_angle, self.sequence))]

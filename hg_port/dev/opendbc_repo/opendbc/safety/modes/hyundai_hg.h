@@ -235,7 +235,22 @@ static int sp_last_angle, sp_tx_counter;
 #define SP_DRIVER_RELEASE_US 200000U
 static int sp_driver_ring[SP_DRIVER_WINDOW];
 static uint32_t sp_driver_slot;
+static int sp_driver_sum4;  // 0.4.2: x0+x1+x3+x4 of the newest 0x392 frame
 static bool sp_paused(void) { return sp_driver_paused; }
+
+// 0.4.2: follow the driver's hand. While the driver pause holds and SPAS is
+// active (request 5, MDPS in 5), the host may keep request 5 with the wheel's
+// own angle (any angle the wheel had in the last 100 ms) plus a lead: at most
+// SP_FOLLOW_HOLD either way, up to SP_FOLLOW_LEAD only in the direction of a
+// confirmed driver torque (|x0+x1+x3+x4| of 0x392 >= SP_FOLLOW_MIN_SUM4;
+// positive counts turn left, as the angle: 99-100 % of the Dec 16 SPAS log).
+// The command stays pinned to the wheel, so it can help the hand but cannot
+// move the wheel by itself. It replaces the exit (2, 3 or 7): the MDPS stays
+// in 5 and no new handshake is needed after the override. The speed copy stays
+// at 1 km/h meanwhile (MDPS in 5 after a recent command).
+#define SP_FOLLOW_HOLD 5          // 0.5 deg
+#define SP_FOLLOW_LEAD 50         // 5 deg
+#define SP_FOLLOW_MIN_SUM4 160
 // 0.4.6: for this long after a driver pause begins the host may ask for state 3
 // with a measured angle, instead of 7, to take the MDPS out of state 5.
 #define SP_EXIT_WINDOW_US 200000U
@@ -299,6 +314,20 @@ static void sp_angle_limits(int *maximum, int *rate, int *lead) {
   *maximum = (int)a; *rate = (int)r; *lead = (int)MAX(SP_LEAD_MIN, MIN(SP_LEAD_MAX, l));
 }
 
+static bool sp_follow_ok(int angle, int nearest) {
+  const int offset = angle - nearest;
+  bool ok = false;
+  if (ABS(angle) <= (int)SP_MAX_ANGLE) {
+    if (ABS(offset) <= SP_FOLLOW_HOLD) {
+      ok = true;
+    } else if ((ABS(offset) <= SP_FOLLOW_LEAD) && (ABS(sp_driver_sum4) >= SP_FOLLOW_MIN_SUM4)) {
+      ok = (offset > 0) == (sp_driver_sum4 > 0);
+    } else {
+    }
+  }
+  return ok;
+}
+
 static bool sp_feedback_ok(void) {
   // dual: states 0/1 (the MDPS's SPAS side has not seen 0x390 for a while) are
   // accepted only while nothing is commanded; commands still need 2..5.
@@ -328,6 +357,7 @@ static void sp_rx_392(const CANPacket_t *msg, uint32_t now) {
   sp_driver_slot = (sp_driver_slot + 1U) % SP_DRIVER_WINDOW;
   const int sum2 = sp_driver + sp_driver_ring[(sp_driver_slot + 3U) % SP_DRIVER_WINDOW];
   const int sum4 = sum2 + sp_driver_ring[(sp_driver_slot + 1U) % SP_DRIVER_WINDOW] + sp_driver_ring[sp_driver_slot];
+  sp_driver_sum4 = sum4;
   if ((ABS(sum2) >= SP_DRIVER_PAUSE_SUM2) && (ABS(sum4) >= SP_DRIVER_CONFIRM_SUM4) && ((sum2 > 0) == (sum4 > 0))) {
     sp_driver_paused = true; sp_release_pending = false;
   } else if (sp_driver_paused) {
@@ -674,12 +704,15 @@ static bool hg_tx_390(const CANPacket_t *msg, uint32_t now) {
   if (hg_handover_pending && request_active) { return hg_reject(msg, now, 0x800U); }
   const bool pause_grace = sp_paused() && !sp_pause_cancel_sent &&
     (get_ts_elapsed(now, sp_pause_since) < SP_PAUSE_GRACE_US);
-  if (command_active && (!hg_armed || !controls_allowed || !hg_ready() || (sp_paused() && !pause_grace))) {
+  const int nearest = sp_angle_nearest(angle, now);
+  // 0.4.2: a follow frame (see sp_follow_ok) during the driver pause.
+  const bool follow = (state == 5U) && (sp_last_state == 5U) && (sp_feedback_state == 5U) && sp_paused() &&
+                      hg_armed && controls_allowed && hg_ready() && sp_follow_ok(angle, nearest);
+  if (command_active && (!hg_armed || !controls_allowed || !hg_ready() || (sp_paused() && !pause_grace && !follow))) {
     return hg_reject(msg, now, 8U);
   }
   if ((state == 2U) && !hg_core_ready()) { return hg_reject(msg, now, 16U); }
   // Before activation the angle must be one the wheel had in the last 100 ms, within 1 degree.
-  const int nearest = sp_angle_nearest(angle, now);
   if ((state != 7U) && (state != 5U) && (ABS(angle - nearest) > 10)) { return hg_reject(msg, now, 32U); }
   if (command_active) {
     const bool phase_ok = ((state == sp_last_state) && (state == sp_feedback_state)) ||
@@ -691,7 +724,12 @@ static bool hg_tx_390(const CANPacket_t *msg, uint32_t now) {
         (get_ts_elapsed(now, sp_command_since) > 2200000U)) { return hg_reject(msg, now, 128U); }
   }
   uint32_t angle_credit = 1000000U;
-  if (state == 5U) {
+  if (follow) {
+    // Pinned to the wheel: the envelope and slew rules start again from here
+    // once the pause has ended.
+    sp_pause_cancel_sent = true;
+    sp_cancel_expected = false;
+  } else if (state == 5U) {
     int maximum, rate, lead;
     sp_angle_limits(&maximum, &rate, &lead);
     const bool first = (sp_last_state != 5U);
@@ -1083,7 +1121,7 @@ static safety_config hg_init(uint16_t param) {
   hg_spas_mode = false; hg_handover_pending = false;
   hg_handover_since = 0U; hg_mode_since = 0U; hg_lkas_arm_wait_us = 500000U; hg_toi_unavail = false;
   sp_feedback_state = 0U; sp_last_state = 2U; sp_feedback_since = 0U; sp_feedback_frames = 0U;
-  sp_driver = 0; sp_driver_paused = false; sp_release_pending = false; sp_driver_release_since = 0U;
+  sp_driver = 0; sp_driver_sum4 = 0; sp_driver_paused = false; sp_release_pending = false; sp_driver_release_since = 0U;
   sp_tx_seen = false; sp_last_request = false; sp_pause_cancel_sent = false; sp_aux_seen = false;
   sp_cancel_expected = false; sp_spoof_wait = true; sp_host_wait = true; sp_exit_active = false;
   sp_last_tx = 0U; sp_last_aux = 0U; sp_tx_credit_us = 0U; sp_command_since = 0U; sp_angle_credit = 1000000U;
