@@ -2,6 +2,11 @@
 
 Full notes for v0.3.12 to v0.3.19 are in [release-notes/](release-notes/). Earlier versions are described in the `README*.md` and `VALIDATION*.md` files in [dev/](dev/).
 
+## Branch name (Dec 20, 2026): `azera-hg-lateral-beta-tici`
+
+- On a comma three, sunnypilot 0.10.1 only goes onroad on a branch whose name ends in `-tici` ("Unsupported branch detected" otherwise). The install link is now `crash4ksa/azera-hg-lateral-beta-tici`. Same code as v0.3.19; the old name stays but cannot drive on a comma three.
+- The Vehicle menu may read "unrecognized": the HG is not in sunnypilot's own car list. The port identifies the car itself; do not pick a car there.
+
 ## v0.3.19 (Dec 20, 2026): angle pause past 85°, new firmware
 
 - **Pause, not cancel, past 85°.** Whenever the wheel is at 85° or more, with or without your hands on it, the comma releases its torque at the normal rate, turns the request bit off and stays engaged. It steers again under 83°. Dec 19: the request came back at 94.7° after you let go of a hand-steered turn, and the MDPS faulted 1.1 s later.

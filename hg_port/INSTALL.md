@@ -21,16 +21,18 @@ This works on a fresh install, or after uninstalling the current software.
 2. Type the link exactly (it is case-sensitive):
 
    ```
-   crash4ksa/azera-hg-lateral-beta
+   crash4ksa/azera-hg-lateral-beta-tici
    ```
 
-   The setup screen expands it to `installer.comma.ai/crash4ksa/azera-hg-lateral-beta`; typing the full link works too.
+   The setup screen expands it to `installer.comma.ai/crash4ksa/azera-hg-lateral-beta-tici`; typing the full link works too.
 3. The device downloads the branch and reboots. On the first start:
    - **AGNOS.** sunnypilot v0.10.1 expects AGNOS 12.8. If the device runs another version, it updates first, as any sunnypilot install does.
    - **Firmware.** pandad flashes the HG Panda firmware. That start is slower; this is expected.
 4. **Steering is on by default** (since v0.3.18). There is nothing to enable: go to [Driving](#driving).
 
 The comma installer always clones `github.com/<user>/openpilot`, which is why this port's repository is named `openpilot`.
+
+The branch name must end in `-tici`: on a comma three, sunnypilot 0.10.1 refuses to go onroad on any other branch name (red alert *Unsupported branch detected*). The first link, `azera-hg-lateral-beta`, hit exactly that; use `azera-hg-lateral-beta-tici`. The dual SPAS + LKAS port is `azera-hg-spas-lkas-tici`.
 
 ## Install over SSH (git)
 
@@ -39,7 +41,7 @@ The same install by hand. On the comma, over SSH, parked:
 ```bash
 cd /data
 mv openpilot openpilot-backup-$(date +%Y%m%d)   # keeps your current install
-git clone --depth 1 -b azera-hg-lateral-beta https://github.com/crash4ksa/openpilot.git openpilot
+git clone --depth 1 -b azera-hg-lateral-beta-tici https://github.com/crash4ksa/openpilot.git openpilot
 sudo reboot
 ```
 
@@ -66,7 +68,7 @@ If a check fails it tells you which one; fix it and run it again.
 
 ## Updates
 
-An install by link or by git follows the `azera-hg-lateral-beta` branch, like any openpilot install. Whatever is pushed to that branch reaches installed devices as a software update. A gain profile chosen with `--profile` applies to its own version only; after an update the default (B) is used until you set it again.
+An install by link or by git follows the `azera-hg-lateral-beta-tici` branch, like any openpilot install. Whatever is pushed to that branch reaches installed devices as a software update. A gain profile chosen with `--profile` applies to its own version only; after an update the default (B) is used until you set it again.
 
 ## Check the settings
 
