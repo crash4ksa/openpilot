@@ -17,7 +17,7 @@ healthy MDPS feedback on the isolated bus.
 import json
 from pathlib import Path
 
-BUILD_ID = "HG-DUAL-SPAS-LKAS-0.4.2"
+BUILD_ID = "HG-DUAL-SPAS-LKAS-0.4.3"
 ENABLED_BY_DEFAULT = True
 
 _MISSING = object()

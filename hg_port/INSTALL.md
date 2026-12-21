@@ -1,4 +1,4 @@
-# Installing the Azera HG port (dual SPAS + LKAS, v0.4.2)
+# Installing the Azera HG port (dual SPAS + LKAS, v0.4.3)
 
 This branch, `azera-hg-spas-lkas-tici`, steers with SPAS from standstill to 45 km/h and with LKAS from 46 to 160 km/h ([README §9](README.md#9-dual-spas--lkas-v040)). The LKAS-only port stays on `azera-hg-lateral-beta-tici`. To change from one to the other, install again with the other link (or `git clone -b` the other branch). pandad flashes the matching Panda firmware on the next start.
 
@@ -78,12 +78,12 @@ An install by link or by git follows the `azera-hg-spas-lkas-tici` branch, like 
 python3 /data/openpilot/hg_port/tools/hg_settings.py
 ```
 
-This is read-only. It compares every setting, the 35 installed files and the Panda firmware with the expected v0.4.2 values, including the SPAS/LKAS switch speeds and the button rule. With the ignition on, it also shows what openpilot actually loaded. The last line should read `RESULT: everything matches the expected v0.4.2 settings.`
+This is read-only. It compares every setting, the 35 installed files and the Panda firmware with the expected v0.4.3 values, including the SPAS/LKAS switch speeds and the button rule. With the ignition on, it also shows what openpilot actually loaded. The last line should read `RESULT: everything matches the expected v0.4.3 settings.`
 
 ## Driving
 
 1. Shift to D, check that the door is closed and the seatbelt latched, then **tap the LKAS button** (press and let go). It engages when you let go. The cluster shows the HG status (`0x3A0`), and sunnypilot engages. Cruise control is not needed. Right after starting the car, give it a second or two: each drive begins with 1 s on the LKAS interface so the MDPS reports both its LKAS and its SPAS status, and the button does nothing until both are there.
-2. **Below 46 km/h SPAS steers** (it sets the wheel angle). Turning the wheel yourself makes it follow your hand (v0.4.2): the wheel should turn lightly, without the old 0.5 s hold. It steers again about 0.4 s after you let go, once the wheel is still. To go back to the v0.4.1 behaviour (SPAS lets go with request 2): `python3 /data/openpilot/hg_port/tools/hg_enable.py --spas-override exit`, then `sudo reboot` (`--spas-override follow` undoes it).
+2. **Below 46 km/h SPAS steers** (it sets the wheel angle). Turning the wheel yourself makes it follow your hand (v0.4.2, at hand speed since v0.4.3): the wheel should turn lightly, even fast, without the old 0.5 s hold. Let go mid-turn and it should stop about where you left it. It steers again about 0.4 s after you let go, once the wheel is still. To go back to the v0.4.1 behaviour (SPAS lets go with request 2): `python3 /data/openpilot/hg_port/tools/hg_enable.py --spas-override exit`, then `sudo reboot` (`--spas-override follow` undoes it).
 3. **From 46 km/h LKAS steers** (torque). Turning the wheel yourself pauses it; it resumes about 0.3 s after you let go, or about 0.5 s below 40 km/h.
 4. The switch happens only with the wheel nearly straight (under 15°), and only when you are not steering yourself. Expect about half a second without assist at each switch. In a curve the current mode keeps steering until the road straightens.
 5. Braking does **not** disengage; this port only steers.

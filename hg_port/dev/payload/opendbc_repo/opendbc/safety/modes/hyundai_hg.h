@@ -244,12 +244,24 @@ static bool sp_paused(void) { return sp_driver_paused; }
 // SP_FOLLOW_HOLD either way, up to SP_FOLLOW_LEAD only in the direction of a
 // confirmed driver torque (|x0+x1+x3+x4| of 0x392 >= SP_FOLLOW_MIN_SUM4;
 // positive counts turn left, as the angle: 99-100 % of the Dec 16 SPAS log).
+// 0.4.3: that lead may also grow with the wheel's own travel in the last
+// 100 ms (2.5x), up to 90 deg: the MDPS follows an angle with ~90 ms lag and a
+// hand turns at up to ~300 deg/s, so a fixed 5 deg lead limited the hand to
+// ~30 deg/s. A still wheel still allows only 10 deg, and only with the torque.
+// 0.4.3: without that torque a command may also stay where the last one was, or
+// move toward the wheel, on the same side (never farther from it): when the hand
+// comes off, the host holds a fixed angle instead of chasing a wheel that is
+// still catching up with older commands (which replays the motion: the MDPS
+// lags ~90 ms).
 // The command stays pinned to the wheel, so it can help the hand but cannot
 // move the wheel by itself. It replaces the exit (2, 3 or 7): the MDPS stays
 // in 5 and no new handshake is needed after the override. The speed copy stays
 // at 1 km/h meanwhile (MDPS in 5 after a recent command).
 #define SP_FOLLOW_HOLD 5          // 0.5 deg
-#define SP_FOLLOW_LEAD 50         // 5 deg
+#define SP_FOLLOW_LEAD 100        // 10 deg, plus:
+#define SP_FOLLOW_TRAVEL_NUM 5    // 2.5 x the wheel's travel in the last 100 ms
+#define SP_FOLLOW_TRAVEL_DEN 2
+#define SP_FOLLOW_LEAD_MAX 900    // 90 deg
 #define SP_FOLLOW_MIN_SUM4 160
 // 0.4.6: for this long after a driver pause begins the host may ask for state 3
 // with a measured angle, instead of 7, to take the MDPS out of state 5.
@@ -314,15 +326,20 @@ static void sp_angle_limits(int *maximum, int *rate, int *lead) {
   *maximum = (int)a; *rate = (int)r; *lead = (int)MAX(SP_LEAD_MIN, MIN(SP_LEAD_MAX, l));
 }
 
-static bool sp_follow_ok(int angle, int nearest) {
+static bool sp_follow_ok(int angle, int nearest, int travel, uint32_t now) {
   const int offset = angle - nearest;
+  const int last_offset = sp_last_angle - sp_angle_nearest(sp_last_angle, now);
+  const int lead_max = MIN(SP_FOLLOW_LEAD_MAX, SP_FOLLOW_LEAD + ((travel * SP_FOLLOW_TRAVEL_NUM) / SP_FOLLOW_TRAVEL_DEN));
   bool ok = false;
   if (ABS(angle) <= (int)SP_MAX_ANGLE) {
     if (ABS(offset) <= SP_FOLLOW_HOLD) {
       ok = true;
-    } else if ((ABS(offset) <= SP_FOLLOW_LEAD) && (ABS(sp_driver_sum4) >= SP_FOLLOW_MIN_SUM4)) {
+    } else if ((ABS(offset) <= lead_max) && (ABS(sp_driver_sum4) >= SP_FOLLOW_MIN_SUM4)) {
       ok = (offset > 0) == (sp_driver_sum4 > 0);
     } else {
+    }
+    if (!ok) {
+      ok = ((offset > 0) == (last_offset > 0)) && (ABS(offset) <= ABS(last_offset));  // holding or converging
     }
   }
   return ok;
@@ -707,7 +724,7 @@ static bool hg_tx_390(const CANPacket_t *msg, uint32_t now) {
   const int nearest = sp_angle_nearest(angle, now);
   // 0.4.2: a follow frame (see sp_follow_ok) during the driver pause.
   const bool follow = (state == 5U) && (sp_last_state == 5U) && (sp_feedback_state == 5U) && sp_paused() &&
-                      hg_armed && controls_allowed && hg_ready() && sp_follow_ok(angle, nearest);
+                      hg_armed && controls_allowed && hg_ready() && sp_follow_ok(angle, nearest, sp_angle_travel(now), now);
   if (command_active && (!hg_armed || !controls_allowed || !hg_ready() || (sp_paused() && !pause_grace && !follow))) {
     return hg_reject(msg, now, 8U);
   }

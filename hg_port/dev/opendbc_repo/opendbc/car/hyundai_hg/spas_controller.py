@@ -129,6 +129,7 @@ class Controller:
     self.follow_override = spas_override() == "follow"
     self.following = False
     self.follow_frames = 0
+    self.follow_hold = None  # 0.4.3: the fixed angle held while no torque leads (0.1 deg)
     # dual: the coordinator owns the LKAS-button latch and sets self.armed.
     self.latch_external = False
     self.exit_since = None
@@ -291,9 +292,24 @@ class Controller:
     torque (0.1 deg; see spas_config FOLLOW_*)."""
     measured = round(self.measured_angle() * 10)
     s4 = self.driver_sum4
+    if abs(s4) < cfg.FOLLOW_MIN_SUM4:
+      # No hand to follow: hold one fixed angle (the last command, at most
+      # FOLLOW_COAST_MAX past the wheel) instead of chasing the wheel.
+      if self.follow_hold is None:
+        previous = round(self.last_angle * 10)
+        self.follow_hold = measured + max(-cfg.FOLLOW_COAST_MAX, min(cfg.FOLLOW_COAST_MAX, previous - measured))
+      return max(-cfg.FOLLOW_MAX_ANGLE, min(cfg.FOLLOW_MAX_ANGLE, self.follow_hold))
+    self.follow_hold = None
     lead = 0
     if abs(s4) >= cfg.FOLLOW_MIN_SUM4:
-      lead = min(cfg.FOLLOW_LEAD, (abs(s4) - cfg.FOLLOW_MIN_SUM4) * cfg.FOLLOW_GAIN_NUM // cfg.FOLLOW_GAIN_DEN)
+      sign = 1 if s4 > 0 else -1
+      torque_lead = min(cfg.FOLLOW_TORQUE_LEAD, (abs(s4) - cfg.FOLLOW_MIN_SUM4) * cfg.FOLLOW_GAIN_NUM // cfg.FOLLOW_GAIN_DEN)
+      motion = 0
+      if self.angle_history:
+        newest_t, newest = self.angle_history[-1]
+        oldest = next(a for t, a in self.angle_history if newest_t - t <= cfg.FOLLOW_WINDOW_US)
+        motion = max(0, (newest - oldest) * sign)
+      lead = min(cfg.FOLLOW_LEAD_MAX, torque_lead + motion * cfg.FOLLOW_RATE_NUM // cfg.FOLLOW_RATE_DEN)
     target = measured + (lead if s4 > 0 else -lead)
     return max(-cfg.FOLLOW_MAX_ANGLE, min(cfg.FOLLOW_MAX_ANGLE, target))
 
@@ -529,6 +545,7 @@ class Controller:
       self.exit_since = None
     if state != 5 or not self.driver_paused or requested:
       self.following = False
+      self.follow_hold = None
     if state != previous_state:
       self.command_since = now_us
     if state != 5:

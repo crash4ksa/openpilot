@@ -7,7 +7,7 @@ This branch (`azera-hg-spas-lkas-tici`) is sunnypilot v0.10.1 `staging-tici` wit
 
 | | |
 |---|---|
-| Version | **v0.4.2** dual SPAS + LKAS (see [CHANGELOG.md](CHANGELOG.md)) |
+| Version | **v0.4.3** dual SPAS + LKAS (see [CHANGELOG.md](CHANGELOG.md)) |
 | Install | Custom Software link `crash4ksa/azera-hg-spas-lkas-tici` at setup, no SSH ([INSTALL.md](INSTALL.md)) |
 | Base | sunnypilot v0.10.1 `staging-tici`, commit `1f7233c` (a prebuilt release branch) |
 | Device | original **comma three** with the internal **DOS Panda (STM32F413, "F4")**, AGNOS 12.8 |
@@ -357,7 +357,7 @@ Profile B is the default since v0.3.15. On the car it fixed weak centring at 80 
 ## 8. Known limits and open questions
 
 **Needs confirming on the road:**
-- **Following your hand in SPAS (v0.4.2):** confirm that the wheel turns lightly under your hand (no 0.5 s hold), that it neither pulls ahead of you nor fights you, and that SPAS steers again promptly after you let go. If it feels wrong, `hg_enable.py --spas-override exit` restores v0.4.1's behaviour.
+- **Following your hand in SPAS (v0.4.2, faster in v0.4.3):** confirm that the wheel keeps up with a fast hand (no 0.5 s hold, no drag), that it does not run away from you, that letting go mid-turn leaves the wheel where it stopped (about 0.1 s of run-on), and that SPAS steers again promptly after you let go. If it feels wrong, `hg_enable.py --spas-override exit` restores v0.4.1's behaviour.
 - **The LKAS button on release and the 5 s mode hold (v0.4.1):** confirm that a tap engages and disengages promptly, and that a 5 s hold shows the message and leaves steering as it was.
 - **The dual port (v0.4.0) as a whole.** It is tested on the bench only (855 tests; 17 deliberately broken versions were each caught), against an idealised MDPS. Confirm: 0x250 appears within the 1 s wake on a cold start; the MDPS accepts the SPAS handshake 0.3 s after LKAS ends; at the switch to LKAS (46 km/h) 0x250 shows no ToiUnavail or fault; request 2 as the SPAS override exit frees the wheel promptly; neither switch is felt as more than a short loss of assist near straight.
 - **Angle pause** (v0.3.19) has only been replayed against logs, including the Dec 19 fault. Confirm that the MDPS stays fault-free past 90°, with and without your hands on the wheel, and that steering resumes promptly under 83°.
@@ -397,12 +397,14 @@ Between 40 and 46 km/h the protocol in use stays in use: LKAS hands back to SPAS
 
 **Wake.** The MDPS publishes `0x250` only after it has seen `0x248`, and `0x392` only after `0x390`; each then stays for a few ignition cycles (your bench test). The Panda needs both, because opendbc drops steering when either is missing for 1 s. So every drive starts with 1 s of neutral `0x248` before the first `0x390`, and arming needs both seen within 0.9 s, on the comma and on the Panda.
 
-**Driver override (v0.4.2: following your hand).** When you steer during SPAS, the comma no longer leaves state 5. Leaving it held the wheel for about 0.5 s and needed a new 3 → 4 → 5 handshake afterwards. Instead, it keeps request 5 and commands the wheel's own measured angle plus a lead in the direction you push, so the MDPS helps your hand instead of holding against it:
-- the lead is (|x0+x1+x3+x4| of the 0x392 driver counts − 240) / 14 tenths of a degree, at most 4°, in the direction of your torque, and nothing under the threshold (about 2 Nm held gives the full 4°);
+**Driver override (v0.4.2: following your hand; v0.4.3: at hand speed).** When you steer during SPAS, the comma no longer leaves state 5. Leaving it held the wheel for about 0.5 s and needed a new 3 → 4 → 5 handshake afterwards. Instead, it keeps request 5 and commands the wheel's own measured angle plus a lead in the direction you push, so the MDPS helps your hand instead of holding against it:
+- the lead has two parts, toward your torque: (|x0+x1+x3+x4| of the 0x392 driver counts − 240) / 10 tenths of a degree, at most 6°; plus 1.2 × how far the wheel turned that way in the last 100 ms. At most 60° in all, and nothing under the threshold of 240;
+- why the second part: the MDPS answers about 90 ms late, and a hand turns the wheel at up to about 300°/s (Dec 16 log). v0.4.2's fixed 4° lead let the MDPS help only up to about 30°/s; faster than that, you were dragging it;
 - positive 0x392 counts turn left, like the angle (99–100 % of samples in the Dec 16 SPAS log with the MDPS not steering);
+- when your torque drops under the threshold (hand off or resting), the comma holds one fixed angle: its last command, at most 15° past the wheel. It does not chase the wheel, which would replay the MDPS's late motion. Expect about 0.1 s of run-on after letting go of a fast turn;
 - when you let go (0.4 s with the wheel still), steering resumes from where the wheel is, with the usual 0.5 s ramp and no handshake.
 
-The Panda accepts these frames only during its own driver pause, with the MDPS in 5. The command must stay within 0.5° of an angle the wheel had in the last 100 ms, or up to 5° ahead in the direction of a confirmed torque (|sum| ≥ 160). It is pinned to the wheel, so it can help your hand but cannot turn the wheel by itself. The MDPS keeps seeing 1 km/h meanwhile. If the MDPS leaves 5 by itself, or the wheel passes 560°, the request-2 exit of v0.4.1 is used. To return to that exit for good: `hg_enable.py --spas-override exit`, then reboot. In LKAS nothing changed from v0.3.19.
+The Panda accepts these frames only during its own driver pause, with the MDPS in 5. The command must be within 0.5° of an angle the wheel had in the last 100 ms; or, toward a confirmed torque (|sum| ≥ 160), up to 10° plus 2.5 × the wheel's travel in the last 100 ms ahead of it (90° at most); or, without that torque, at the same angle as the last command or closer to the wheel, on the same side. A lead needs the wheel already turning, so it can help your hand but cannot start a turn by itself. The MDPS keeps seeing 1 km/h meanwhile. If the MDPS leaves 5 by itself, or the wheel passes 560°, the request-2 exit of v0.4.1 is used. To return to that exit for good: `hg_enable.py --spas-override exit`, then reboot. In LKAS nothing changed from v0.3.19.
 
 **Panda** (one image, `HG-DUAL-SPAS-LKAS-v0.4.0`, safety parameter `0x5180`; the LKAS-only and SPAS-only images refuse it):
 - The host's frames set the protocol. The first `0x390` (state 2 or 7, LKAS idle) switches to SPAS. The first neutral `0x248` (SPAS idle, MDPS out of 3..5) switches back to LKAS. `0x4F4` is accepted only in SPAS mode.

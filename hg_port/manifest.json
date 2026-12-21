@@ -1,6 +1,6 @@
 {
-  "version": "0.4.2",
-  "build_id": "HG-DUAL-SPAS-LKAS-0.4.2",
+  "version": "0.4.3",
+  "build_id": "HG-DUAL-SPAS-LKAS-0.4.3",
   "base_repository": "sunnypilot/sunnypilot",
   "base_commit": "1f7233cb983f3c13fdbba47a86f8fbc796ad9211",
   "source_master_commit": "737a6c4236e843034680c951005b38d15815363f",
@@ -225,19 +225,19 @@
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/selection.py",
       "before_sha256": null,
-      "after_sha256": "ae34ee8e61a3924934db2eeb2fde3eeeec0e3397ac75d80ab20f8ec11987bc47",
+      "after_sha256": "7a3198ed35fef741e511e96f43edf3fe46b608c81769de21238f1fb34c853026",
       "mode": 420
     },
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/spas_config.py",
       "before_sha256": null,
-      "after_sha256": "f14ba399a5d1d93a0a0c3607b84a2c92de72bbfabd16c373be3b648ebe881091",
+      "after_sha256": "ca0a0ee3c54e5c73c58e3ee990b329440baee5515ff038638296199862fb1247",
       "mode": 420
     },
     {
       "path": "opendbc_repo/opendbc/car/hyundai_hg/spas_controller.py",
       "before_sha256": null,
-      "after_sha256": "aad74df72e745fe707dd41f11864e71678b2684486db613de9a16907b6bd84e1",
+      "after_sha256": "9cd998518d92dbb89d3e8cb9822f37b9a77833a13c29931a2f413bf215916c1c",
       "mode": 420
     },
     {
@@ -267,7 +267,7 @@
     {
       "path": "opendbc_repo/opendbc/safety/modes/hyundai_hg.h",
       "before_sha256": null,
-      "after_sha256": "53e24583b804fec7c5304c269b5a446ff6366d779b52103e8dbd328bfd8187b6",
+      "after_sha256": "7b41e1b053f794cde6b49b6c8557ca2f1ee932d31441fe67c647ec2ea515e611",
       "mode": 420
     },
     {
@@ -285,7 +285,7 @@
     {
       "path": "panda/board/obj/panda.bin.signed",
       "before_sha256": "97abc90070bf600e688d8524cefb59d6cbdb9e4847a05e43e7f052b2875bb5e9",
-      "after_sha256": "14595c60aa74fc8ee4ed59243d4c7fd7544c7209ab590422708b22ed2c162fad",
+      "after_sha256": "dba352b4f770d5a00a7271f263d6781ebbfb61e4263802b8d1e3e4c2f2cbae20",
       "mode": 420
     },
     {
@@ -350,11 +350,11 @@
     }
   ],
   "firmware": {
-    "sha256": "14595c60aa74fc8ee4ed59243d4c7fd7544c7209ab590422708b22ed2c162fad",
-    "bytes": 77372,
+    "sha256": "dba352b4f770d5a00a7271f263d6781ebbfb61e4263802b8d1e3e4c2f2cbae20",
+    "bytes": 77444,
     "debug_rsa_n": "0xbde3c967468e31e3845ded8f1b40030be1a2830b85d1c7de7c7c757c2baf856c268fd59e36536917d32ca06a4d0b8e80eeb6980e6e6187640f88cf71de503e951a3affb5e376e2f3e4f80f79711b23b7cae098643de8736368d82347e825d45f57c458a63338abf365e99757a44ee7893576bb89ae47547d6715d8a4b0e28719",
     "debug_rsa_e": 65537,
-    "version": "HG-DUAL-SPAS-LKAS-v0.4.2-unknown-DEBUG"
+    "version": "HG-DUAL-SPAS-LKAS-v0.4.3-unknown-DEBUG"
   },
   "road_ready_claim": false,
   "physical_vehicle_validation": false,
@@ -396,8 +396,8 @@
     "spas_override": {
       "default": "follow",
       "alternative": "exit (request 2): selection.json spas_override=exit",
-      "panda": "during the driver pause, request 5 within 0.5 deg of a wheel angle from the last 100 ms, or up to 5 deg toward a confirmed driver torque (|sum4| >= 160)",
-      "comma": "lead = (|sum4| - 240) / 14 (0.1 deg), at most 4 deg, toward the torque; resumes from the wheel with the 0.5 s ramp, no handshake"
+      "panda": "during the driver pause, request 5 within 0.5 deg of a wheel angle from the last 100 ms; or toward a confirmed driver torque (|sum4| >= 160) up to 10 deg + 2.5 x the wheel's travel in 100 ms (max 90 deg); or, without it, holding or converging toward the wheel on the same side",
+      "comma": "lead toward the torque = (|sum4| - 240)/10 (max 6 deg) + 1.2 x the wheel's travel toward it in 100 ms, max 60 deg; under the threshold a fixed angle (last command, at most 15 deg past the wheel)"
     }
   }
 }

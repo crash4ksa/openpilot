@@ -1,0 +1,29 @@
+Mutation checks, v0.4.3 (Dec 21, 2026): following the hand at hand speed
+
+Each line: one deliberate break, applied alone (each variant compiles), then tests/test_v042.py,
+tests/test_dual_host.py and tests/test_dual_firmware.py with -x and the static band check deselected.
+F = Panda firmware, H = comma side.
+
+CAUGHT  F19 no extra lead for a moving wheel  tests/test_v042.py::test_host_follows_the_hand_in_state_5_and_resumes_at_once[1]
+CAUGHT  F20 a still wheel allows 100 deg  tests/test_v042.py::test_follow_band[10.1-300-False] - assert (True is...
+CAUGHT  F21 hold may move away from the wheel  tests/test_v042.py::test_follow_band[-2.0-300-False] - assert (True is...
+CAUGHT  F22 hold may jump to the other side  tests/test_v042.py::test_without_torque_a_command_may_not_jump_to_the_other_side
+CAUGHT  F23 no hold rule  tests/test_v042.py::test_a_300_deg_per_s_hand_is_followed_at_hand_speed
+CAUGHT  H21 host chases the wheel after the hand comes off  tests/test_v042.py::test_host_lead_follows_the_torque_and_has_a_dead_band
+CAUGHT  H22 host has no motion lead  tests/test_v042.py::test_host_lead_follows_the_torque_and_has_a_dead_band
+CAUGHT  H23 host motion lead 3x  tests/test_v042.py::test_host_lead_follows_the_torque_and_has_a_dead_band
+CAUGHT  H24 host coasts up to 90 deg  tests/test_v042.py::test_host_lead_follows_the_torque_and_has_a_dead_band
+
+All 9 caught.
+
+Bench model used by the speed tests (tests/test_v042.py, HandAndMdps): the MDPS chases the command it
+received 90 ms earlier at up to 600 deg/s; the wheel cannot pass the hand; driver counts are
+60 x (hand - wheel), clamped to +-400. Results on this model:
+  hand  50 deg/s: wheel 50 deg/s, at most  7 deg behind (at the start of the turn)
+  hand 100 deg/s: wheel 100 deg/s, at most 16 deg behind
+  hand 200 deg/s: wheel keeps up after a 43 deg lag at the start
+  hand 300 deg/s: wheel keeps up after an 83 deg lag at the start
+  hand 400 deg/s: wheel tops out at about 350 deg/s
+  letting go at 100 deg/s: the wheel runs on about 20 deg, settles 15 deg past the release point and holds
+  letting go at 300 deg/s: runs on about 32 deg, settles 27 deg past it and holds; still engaged
+v0.4.2's fixed 4 deg lead allowed about 30 deg/s on the same reasoning.

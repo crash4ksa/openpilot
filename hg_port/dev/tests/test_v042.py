@@ -50,7 +50,7 @@ def test_follow_frames_track_the_hand_and_stay_armed(sign):
 @pytest.mark.parametrize("offset,torque,ok", [
   (0.5, 0, True), (-0.5, 0, True),                          # hold band: either way, even without torque
   (2.0, 0, False),                                          # no torque: no lead
-  (4.9, 300, True), (5.1, 300, False),                      # lead up to 5 deg with the torque
+  (9.9, 300, True), (10.1, 300, False),                     # still wheel: lead up to 10 deg with the torque (0.4.3)
   (-2.0, 300, False),                                       # against the torque: never
   (2.0, -300, False), (-4.9, -300, True),
 ])
@@ -125,11 +125,15 @@ def test_follow_keeps_1_kmh_for_the_mdps(hardware_forward_idle):  # noqa: F811
 
 
 def test_panda_band_contains_the_host_band():
-  assert (define("SP_FOLLOW_HOLD"), define("SP_FOLLOW_LEAD"), define("SP_FOLLOW_MIN_SUM4")) == (5, 50, 160)
-  assert scfg.FOLLOW_LEAD < define("SP_FOLLOW_LEAD") and scfg.FOLLOW_MIN_SUM4 > define("SP_FOLLOW_MIN_SUM4")
-  # the host's lead reaches the 0.5 deg hold band only well above the Panda's torque threshold
+  assert (define("SP_FOLLOW_HOLD"), define("SP_FOLLOW_LEAD"), define("SP_FOLLOW_MIN_SUM4")) == (5, 100, 160)
+  assert (define("SP_FOLLOW_TRAVEL_NUM"), define("SP_FOLLOW_TRAVEL_DEN"), define("SP_FOLLOW_LEAD_MAX")) == (5, 2, 900)
+  # host: torque part <= 6 deg and 1.2 x the travel; Panda: 10 deg + 2.5 x the travel
+  assert scfg.FOLLOW_TORQUE_LEAD < define("SP_FOLLOW_LEAD") and scfg.FOLLOW_MIN_SUM4 > define("SP_FOLLOW_MIN_SUM4")
+  assert scfg.FOLLOW_RATE_NUM / scfg.FOLLOW_RATE_DEN * 2 <= define("SP_FOLLOW_TRAVEL_NUM") / define("SP_FOLLOW_TRAVEL_DEN")
+  assert scfg.FOLLOW_LEAD_MAX < define("SP_FOLLOW_LEAD_MAX") and scfg.FOLLOW_WINDOW_US == 100_000
+  # the host's lead passes the 0.5 deg hold band only well above the Panda's torque threshold
   first_lead_over_hold = scfg.FOLLOW_MIN_SUM4 + (define("SP_FOLLOW_HOLD") + 1) * scfg.FOLLOW_GAIN_DEN
-  assert first_lead_over_hold >= 2 * define("SP_FOLLOW_MIN_SUM4")
+  assert first_lead_over_hold >= define("SP_FOLLOW_MIN_SUM4") + 100
   assert scfg.FOLLOW_MAX_ANGLE < define("SP_MAX_ANGLE")
 
 
@@ -161,7 +165,7 @@ def test_host_follows_the_hand_in_state_5_and_resumes_at_once(sign):
   assert all(rows[-1]["armed"] for _ in [0]) and d.hg.spas.following
   assert all(c * sign >= (wheel - 60 * sign) * sign for c in cmds)
   last = cmds[-1]
-  assert 0 < (last - wheel) * sign <= scfg.FOLLOW_LEAD / 10 + 1.1   # leads with the hand
+  assert 0 < (last - wheel) * sign <= scfg.FOLLOW_LEAD_MAX / 10 + 1.1   # leads with the hand
   d.mdps.angle = wheel
   rows = d.run([10.] * 80)                                     # hand off: the pause ends, steering resumes
   assert {f[0] for f in spas_frames(rows)} == {5}             # no 2, 3, 4: no handshake
@@ -198,9 +202,25 @@ def test_selection_default_is_follow(tmp_path):
 def test_host_lead_follows_the_torque_and_has_a_dead_band():
   c = Controller()
   c.samples[(0, 0x2B0)] = (0, (100).to_bytes(2, "little", signed=True) + bytes([0, 7, 0]))   # 10.0 deg
-  for s4, lead in ((0, 0), (239, 0), (-239, 0), (240, 0), (240 + 14 * 10, 10), (240 + 14 * 100, 40), (-(240 + 14 * 20), -20)):
+  for s4, lead in ((240, 0), (240 + 10 * 10, 10), (240 + 10 * 100, 60), (-(240 + 10 * 20), -20)):
     c.driver_sum4 = s4
     assert c.follow_target() == 100 + lead, s4
+  # 0.4.3: under the threshold, one fixed angle: the last command, at most 15 deg past the wheel
+  for last, hold in ((12.0, 120), (40.0, 250), (-20.0, -50), (10.0, 100)):
+    c.follow_hold, c.last_angle = None, last
+    for s4 in (0, 239, -239, 100):
+      c.driver_sum4 = s4
+      assert c.follow_target() == hold, (last, s4)
+  c.follow_hold = None
+  # 0.4.3: plus 1.2 x the wheel's own travel toward the torque in the last 100 ms
+  c.angle_history.extend([(0, 0), (50_000, 100), (100_000, 300)])          # +30 deg in 100 ms
+  c.driver_sum4 = 340
+  assert c.follow_target() == 100 + 10 + 360
+  c.driver_sum4 = -340                                                      # torque against the motion: no motion part
+  assert c.follow_target() == 100 - 10
+  c.driver_sum4 = 240 + 10 * 100
+  c.angle_history.extend([(150_000, 900)])                                  # +80 deg in 100 ms: capped at 60 deg
+  assert c.follow_target() == 100 + scfg.FOLLOW_LEAD_MAX
 
 
 def test_hg_enable_switches_the_override(tmp_path):
@@ -242,3 +262,108 @@ def test_weak_torque_gives_no_lead(weak):
   sign = 1 if weak > 0 else -1
   assert d.tick390(5, angle=d.angle + 0.5 * sign) and d.allowed
   assert not d.tick390(5, angle=d.angle + 2.0 * sign) and not d.allowed
+
+
+def test_moving_wheel_allows_a_longer_lead_only_while_it_moves():
+  d = steering()
+  start_pause(d, 300)
+  for _ in range(3):
+    d.rx()
+  assert d.tick390(5, angle=d.angle) and d.allowed
+  for _ in range(6):                                          # the hand turns the wheel at 300 deg/s
+    d.angle += 3.
+    d.rx()
+    d.angle += 3.
+    assert d.tick390(5, angle=d.angle + 9.) and d.allowed     # (still within 10 deg here)
+  d.angle += 3.
+  d.rx()
+  d.angle += 3.
+  assert d.tick390(5, angle=d.angle + 40.) and d.allowed      # 30 deg in 100 ms: up to 10 + 75 deg
+  for _ in range(12):                                         # the wheel stops; 100 ms later only 10 deg
+    d.rx()
+  assert not d.tick390(5, angle=d.angle + 20.) and not d.allowed
+
+
+class HandAndMdps:
+  """A stiff MDPS that chases the (90 ms old) command, a hand that holds the
+  wheel back when the command lags and twists the torsion bar in proportion."""
+
+  def __init__(self, d, hand_rate=300., lag_ms=90, k_counts=60., mdps_rate=600.):
+    self.d, self.hand_rate, self.lag, self.k, self.mdps_rate = d, hand_rate, lag_ms // 10, k_counts, mdps_rate
+    self.wheel = self.hand = d.hg.measured_angle()
+    self.commands = [self.wheel] * (self.lag + 1)
+
+  def tick(self, speed=10., hand_on=True, hand_target=None):
+    if hand_on and hand_target is not None:
+      step = self.hand_rate / 100
+      self.hand = min(hand_target, self.hand + step) if hand_target > self.hand else max(hand_target, self.hand - step)
+    counts = int(max(-400, min(400, self.k * (self.hand - self.wheel)))) if hand_on else 0
+    row = self.d.tick(speed, angle=self.wheel, spas_driver=counts)
+    sent = [f for f in row["frames"] if f["id"] == 0x390 and f["c_safety_accepted"]]
+    if sent:
+      data = bytes.fromhex(sent[-1]["data"])
+      self.commands.append(int.from_bytes(data[1:3], "little", signed=True) / 10 if data[0] == 5 else self.wheel)
+    else:
+      self.commands.append(self.commands[-1])
+    goal = self.commands[-1 - self.lag]                       # what the MDPS is chasing now
+    if hand_on:                                               # the wheel can't pass the hand
+      goal = min(goal, self.hand) if self.hand >= self.wheel else max(goal, self.hand)
+    step = self.mdps_rate / 100
+    self.wheel = min(goal, self.wheel + step) if goal > self.wheel else max(goal, self.wheel - step)
+    return row
+
+
+def test_a_300_deg_per_s_hand_is_followed_at_hand_speed():
+  d = engaged_spas()
+  sim = HandAndMdps(d)
+  start = sim.wheel
+  times = {}
+  for k in range(150):
+    sim.tick(hand_target=start + 180.)
+    for mark in (90., 150.):
+      if mark not in times and sim.wheel - start >= mark:
+        times[mark] = k * 10
+  assert times.get(150.) is not None and times[150.] <= 800, times   # the hand alone needs 500 ms
+  assert d.hg.armed and d.hg.spas.follow_frames > 0
+  all_accepted(d.rows)
+
+
+def test_letting_go_mid_turn_coasts_a_little_then_holds():
+  d = engaged_spas()
+  sim = HandAndMdps(d)
+  start = sim.wheel
+  for _ in range(40):                                          # turning fast...
+    sim.tick(hand_target=start + 360.)
+  let_go = sim.wheel
+  for _ in range(30):                                          # ...and the hand comes off
+    sim.tick(hand_on=False)
+  coast = sim.wheel - let_go
+  assert 0 <= coast <= 45., coast
+  assert d.hg.armed
+  all_accepted(d.rows)
+
+
+def test_without_torque_a_command_may_hold_or_converge_but_never_move_away():
+  d = steering()
+  start_pause(d, 300)
+  for _ in range(3):
+    d.rx()
+  assert d.tick390(5, angle=d.angle + 8.) and d.allowed      # a lead with the hand
+  d.spas_driver = 0
+  for _ in range(5):                                         # hand off (the pause still holds)
+    d.rx()
+  assert d.tick390(5, angle=d.angle + 8.) and d.allowed      # hold the same angle
+  assert d.tick390(5, angle=d.angle + 6.) and d.allowed      # or come closer
+  assert not d.tick390(5, angle=d.angle + 7.) and not d.allowed   # never farther again
+
+
+def test_without_torque_a_command_may_not_jump_to_the_other_side():
+  d = steering()
+  start_pause(d, 300)
+  for _ in range(3):
+    d.rx()
+  assert d.tick390(5, angle=d.angle + 8.) and d.allowed
+  d.spas_driver = 0
+  for _ in range(5):
+    d.rx()
+  assert not d.tick390(5, angle=d.angle - 6.) and not d.allowed

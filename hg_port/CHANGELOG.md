@@ -1,6 +1,13 @@
 # Version history
 
-Full notes for v0.3.12 to v0.4.2 are in [release-notes/](release-notes/). Earlier versions are described in the `README*.md` and `VALIDATION*.md` files in [dev/](dev/).
+Full notes for v0.3.12 to v0.4.3 are in [release-notes/](release-notes/). Earlier versions are described in the `README*.md` and `VALIDATION*.md` files in [dev/](dev/).
+
+## v0.4.3 (Dec 21, 2026): SPAS follows your hand at hand speed
+
+- **Turning by hand in SPAS is no longer slow.** v0.4.2 led the wheel by at most 4°. The MDPS answers about 90 ms late, so it helped only up to about 30°/s; faster, you dragged it. The lead now also grows with how fast the wheel is already turning: torque part up to 6°, plus 1.2 × the wheel's travel toward your torque in the last 100 ms, at most 60°.
+- **Letting go holds the wheel** at one fixed angle (the last command, at most 15° past the wheel) instead of chasing it. Expect about 0.1 s of run-on.
+- **New Panda firmware** `HG-DUAL-SPAS-LKAS-v0.4.3` (sha256 `dba352b4…c2f2cbae20`). In the driver pause, a lead toward a confirmed torque may now be 10° plus 2.5 × the wheel's travel in 100 ms (90° at most); without torque, a command may hold or come back toward the wheel, never move away. Everything else is unchanged.
+- **Tests:** 914 (5 new, plus a bench model of a hand and a lagging MDPS: the wheel keeps up with 100 and 300°/s hands). 9 deliberately broken versions were each caught. Not driven yet.
 
 ## v0.4.2 (Dec 21, 2026): SPAS follows your hand instead of letting go
 

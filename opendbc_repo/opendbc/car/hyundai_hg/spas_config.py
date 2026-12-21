@@ -92,16 +92,31 @@ PAUSE_EXIT_STATE = 2
 # where the wheel is, with the usual 0.5 s ramp and no new handshake.
 # 0x392 driver counts are positive when turning left (angle increasing): 99-100 %
 # of samples on the Dec 16 SPAS log with the MDPS not steering.
-# lead (0.1 deg) = (|x0+x1+x3+x4| - FOLLOW_MIN_SUM4) * FOLLOW_GAIN_NUM // FOLLOW_GAIN_DEN,
-# at most FOLLOW_LEAD, in the direction of the torque; none below FOLLOW_MIN_SUM4.
-# 2 Nm held (sum4 = 800) leads about 4 deg. Panda (hyundai_hg.h): up to 5 deg in
-# the torque's direction once |sum4| >= 160, otherwise 0.5 deg either way.
+# lead (0.1 deg), only in the direction of the torque and none below FOLLOW_MIN_SUM4:
+#   torque part: (|x0+x1+x3+x4| - FOLLOW_MIN_SUM4) * FOLLOW_GAIN_NUM // FOLLOW_GAIN_DEN,
+#                at most FOLLOW_TORQUE_LEAD (2 Nm held: 5.6 deg);
+#   motion part (0.4.3): the wheel's own travel toward the torque in the last
+#                FOLLOW_WINDOW_US, x FOLLOW_RATE_NUM / FOLLOW_RATE_DEN (1.2: ~0.12 s
+#                of motion ahead, the MDPS's ~90 ms lag plus the loop);
+#   together at most FOLLOW_LEAD_MAX.
+# Dec 16 SPAS log: the MDPS follows an angle with ~90 ms lag; a hand turns at up
+# to ~300 deg/s (95th pct). v0.4.2 had the torque part only (max 4 deg), which
+# held the hand to ~30 deg/s. Panda (hyundai_hg.h): 0.5 deg either way, or toward
+# a torque with |sum4| >= 160 up to 10 deg + 2.5 x the wheel's travel in 100 ms
+# (at most 90 deg).
 # selection.json "spas_override": "exit" (hg_enable.py --spas-override exit)
 # returns to the v0.4.1 exit (request 2).
 FOLLOW_MIN_SUM4 = 240
 FOLLOW_GAIN_NUM = 1
-FOLLOW_GAIN_DEN = 14
-FOLLOW_LEAD = 40                # 4 deg
+FOLLOW_GAIN_DEN = 10
+FOLLOW_TORQUE_LEAD = 60         # 6 deg
+FOLLOW_WINDOW_US = 100_000
+FOLLOW_RATE_NUM = 6
+FOLLOW_RATE_DEN = 5
+FOLLOW_LEAD_MAX = 600           # 60 deg
+# When the torque falls under FOLLOW_MIN_SUM4 (hand off or resting), hold a
+# fixed angle: the last command, but at most FOLLOW_COAST_MAX past the wheel.
+FOLLOW_COAST_MAX = 150          # 15 deg
 FOLLOW_MAX_ANGLE = 5600         # past 560 deg (stops at 590-610) the exit is used
 # --- Arming and host timing (0.4.5) -----------------------------------------
 # MDPS feedback must have rested in 2, 3 or 7 this long before LKAS arms.

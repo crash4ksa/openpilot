@@ -1,0 +1,10 @@
+Dual SPAS + LKAS v0.4.3 firmware build (Dec 21, 2026)
+
+ARM_GCC=<xpack-arm-none-eabi-gcc-14.2.1-1.1>/bin sh hg_port/dev/build_firmware.sh   (twice, separate folders)
+
+dba352b4f770d5a00a7271f263d6781ebbfb61e4263802b8d1e3e4c2f2cbae20  board/obj/panda.bin.signed
+dba352b4f770d5a00a7271f263d6781ebbfb61e4263802b8d1e3e4c2f2cbae20  board/obj/panda.bin.signed
+
+bytes: 77444
+version text: HG-DUAL-SPAS-LKAS-v0.4.3-unknown-DEBUG
+Both builds identical; hg_port/manifest.json and hg_port/dev/manifest.json carry this hash.

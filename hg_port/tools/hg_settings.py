@@ -4,7 +4,7 @@
   python3 /data/openpilot/hg_port/tools/hg_settings.py
 
 Read only: changes no file or parameter, sends no CAN, opens no Panda connection.
-Each value is compared with the v0.4.2 settings (dual SPAS + LKAS) ("OK", or "CHANGED" with the
+Each value is compared with the v0.4.3 settings (dual SPAS + LKAS) ("OK", or "CHANGED" with the
 expected value). Installed files are compared with hg_port/manifest.json in the
 checkout, or with a recovery package folder (/data/hg-0*) for the same build. The live part needs openpilot running (ignition on) and waits
 up to 3 seconds for it.
@@ -34,8 +34,10 @@ FW_0319 = "50cbb778a33930a829f97bf30c27a3adf806c3f6082f676a33e8171b2aee4d67"
 FW_040 = "fe7e5bef1ce3d4a3c21d172492171bf7ba59c7ef95647c9ff453a2c5ca819542"
 FW_041 = "d7c9885020ecb50a29d27adf07f186fb251f5e74f5ca75168416669d988500c8"
 FW_042 = "14595c60aa74fc8ee4ed59243d4c7fd7544c7209ab590422708b22ed2c162fad"
-EXPECTED_BUILD = "HG-DUAL-SPAS-LKAS-0.4.2"
+FW_043 = "dba352b4f770d5a00a7271f263d6781ebbfb61e4263802b8d1e3e4c2f2cbae20"
+EXPECTED_BUILD = "HG-DUAL-SPAS-LKAS-0.4.3"
 FW_KNOWN = {
+  FW_043: "v0.4.3 dual as shipped",
   FW_042: "v0.4.2 dual as shipped",
   FW_041: "v0.4.1 dual as shipped",
   FW_040: "v0.4.0 dual as shipped",
@@ -222,14 +224,14 @@ def comma_side(sel):
 def firmware():
   print("\nPanda firmware")
   if not FW.is_file():
-    row("image", "missing", "v0.4.2 dual as shipped")
+    row("image", "missing", "v0.4.3 dual as shipped")
     return
   b = FW.read_bytes()
   h = hashlib.sha256(b).hexdigest()
   found = re.search(rb"HG-(?:BETA384|DUAL-SPAS-LKAS)-[ -~]*?-(?:DEBUG|RELEASE)", b)
   version = found.group().decode() if found else "no HG version text"
   print(f"  {'version text':<19}{version}")
-  row("image", f"{FW_KNOWN.get(h, 'unknown image')} ({h[:8]})", f"v0.4.2 dual as shipped ({FW_042[:8]})")
+  row("image", f"{FW_KNOWN.get(h, 'unknown image')} ({h[:8]})", f"v0.4.3 dual as shipped ({FW_043[:8]})")
   limits = None
   for o in range(0, len(b) - 0x30, 4):
     if struct.unpack_from("<i", b, o)[0] == 384:
@@ -252,14 +254,14 @@ def firmware():
       if v in SPEED_RAW:
         speeds.append(SPEED_RAW[v])
   row("speed limit", f"{speeds[0]} km/h" if len(speeds) == 1 else "could not read from the image", "160 km/h")
-  if h in (FW_040, FW_041, FW_042):
+  if h in (FW_040, FW_041, FW_042, FW_043):
     print(f"  {'protocols':<19}SPAS (0x390) and LKAS (0x248), one at a time; keeps the latch for a switch near straight")
     print(f"  {'MDPS speed':<19}1 km/h while SPAS steers; 51 km/h while LKAS is engaged; real speed otherwise")
-  if h == FW_042:
-    print(f"  {'SPAS override':<19}may follow your hand in state 5: wheel angle + up to 5 deg toward your torque")
-  if h in (FW_041, FW_042):
+  if h == FW_043:
+    print(f"  {'SPAS override':<19}follows your hand in state 5: up to 10 deg + 2.5x the wheel's travel toward your torque; holds when you let go")
+  if h in (FW_041, FW_042, FW_043):
     print(f"  {'LKAS button':<19}acts on release: a tap engages; engaged, any press under 5 s disengages; 5 s: the comma's mode")
-  if h in (FW_0319, FW_040, FW_041, FW_042):
+  if h in (FW_0319, FW_040, FW_041, FW_042, FW_043):
     print(f"  {'floor / standby':<19}51 km/h only while engaged; real speed in standby below 40; standby below 48 km/h while you steer")
     print(f"  {'angle pause':<19}past 80 deg with or without you steering (held down to 60); arms past 80 and waits")
     print(f"  {'brake signals':<19}may disagree 200 ms")
@@ -339,9 +341,9 @@ def main():
     print("  (live part timed out; the sections above are complete)")
   print()
   if changed:
-    print("RESULT: differs from the expected v0.4.2 settings in: " + ", ".join(changed))
+    print("RESULT: differs from the expected v0.4.3 settings in: " + ", ".join(changed))
   else:
-    print("RESULT: everything matches the expected v0.4.2 settings.")
+    print("RESULT: everything matches the expected v0.4.3 settings.")
   return 0
 
 
